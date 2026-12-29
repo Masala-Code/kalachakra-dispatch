@@ -1,0 +1,20 @@
+target/
+data/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+*.log
+# Local credentials and generated verification output
+.env
+.env.*
+!.env.example
+executor-api.yml
+*.jks
+*.p12
+*.pem
+*.key
+*.mv.db
+*.trace.db
+verification/*.txt

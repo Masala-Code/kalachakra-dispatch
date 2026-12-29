@@ -1,0 +1,43 @@
+name: Java CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      rabbitmq:
+        image: rabbitmq:4.0.5
+        env:
+          RABBITMQ_DEFAULT_USER: kalachakra_ci
+          RABBITMQ_DEFAULT_PASS: disposable_ci_only
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      NATIVECRON_TEST_AMQP_URI: amqp://kalachakra_ci:disposable_ci_only@127.0.0.1:5672/%2F
+      RABBIT_QUORUM: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build and test all six modules
+        run: mvn --batch-mode --no-transfer-progress clean verify
+      - name: API smoke test
+        run: python3 scripts/openapi-smoke.py
+      - name: RabbitMQ dispatch smoke test
+        run: python3 scripts/broker-smoke.py
+      - name: Active-active scheduler smoke test
+        run: python3 scripts/ha-smoke.py

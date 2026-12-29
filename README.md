@@ -1,2 +1,409 @@
-# kalachakra-dispatch
-A lightweight, distributed UNIX cron-based job scheduling and dispatch platform with transactional outbox, durable messaging and tenant-owned execution.
+# Kalachakra Dispatch 0.22.0
+
+**Simple scheduling. Reliable dispatch.** A Java 21, UNIX-cron, multi-tenant distributed scheduler with durable message-driven dispatch. On-premises or cloud-neutral deployment; no Quartz, DAGs, workflows, or multi-trigger jobs.
+
+## Design
+
+- Exactly one schedule per job; many versioned business calendars per schedule.
+- Shared Spring JDBC persistence; active-active optimistic compare-and-set acquisition.
+- Transactional schedule advancement, occurrence, execution and outbox creation.
+- Spring AMQP confirmed publishing, cached channels and push consumers. Independent tenant/group RabbitMQ execution, retry and dead-letter queues. Chronological acquisition and outbox publishing; no central priority or execution-group capacity limit.
+- Tenant workers manage threads, resources and retry decisions; the scheduler records execution attempts. Optional job-level overlap and execution-window constraints are still enforced on claim.
+- Worker uses a tenant-authenticated execution API; **no scheduler database credentials**. Independent reference executor is optional.
+- Calendar interface BusinessCalendar, implementations SingleBusinessCalendar and CompositeBusinessCalendar, configuration CalendarComposition.
+- Core independent of Spring and JDBC; SLF4J logging facade only. Deployment on JVMs or containers, using existing database and RabbitMQ infrastructure.
+
+```
+ SchedulerLifecycle                 OutboxPublisherLifecycle
+       |                                   |
+       +-- Schedules / Fires / Outbox -----+--> RabbitMQ (tenant/group)
+       |                                               |
+ Execution API <--- claim, renew, report, heartbeat -- Tenant executor
+       |
+ Executions + Execution Attempts
+```
+
+## Architectural differentiators
+
+Kalachakra deliberately separates the decision to schedule work from the act
+of running it. It is a scheduling and dispatch service, not a workflow or
+business execution engine.
+
+```mermaid
+flowchart LR
+    S[Scheduler instances] -->|Atomic transaction| D[(Schedule, fire, execution and outbox)]
+    D -->|Acquire pending event| P[Outbox publisher instances]
+    P -->|Confirmed publish| Q[(RabbitMQ tenant/group queue)]
+    Q -->|Consume execution ID| E[Tenant-owned executor]
+    E -->|Claim, renew, report outcome| A[Execution API]
+    A --> D
+```
+
+- **Native UNIX cron:** five-field expressions with business calendars, time
+  zones, recovery and forecasting.
+- **Transactional outbox:** the scheduling decision and dispatch intent are
+  committed atomically. An unavailable broker does not prevent due occurrences
+  being persisted while the database is healthy. Publishing resumes after
+  recovery; failures may delay delivery.
+- **Independent roles:** deploy scheduler, publisher and execution API together
+  or separately. Multiple instances can acquire work from the shared database
+  without a separate leader service. The reference executor is optional.
+- **Tenant-owned execution:** per-tenant/group durable queues keep business
+  execution and its infrastructure outside the central scheduler. Consumers
+  claim and report through the authenticated API without database credentials.
+- **Practical reliability:** confirmed at-least-once publishing, bounded
+  recovery, fenced claims, delayed retries and an execution/audit ledger.
+  Duplicate delivery remains possible; tenant handlers must be idempotent.
+- **Focused infrastructure:** Java, a relational database and RabbitMQ for
+  dispatch; local scheduler/API development needs only the JVM and embedded H2.
+
+These are design properties, not performance or availability benchmarks.
+Production scaling and external database/HA validation remain outstanding;
+see [verification results](verification/RESULTS.md).
+
+## Maven modules
+
+| Module | Role |
+|---|---|
+| scheduler-core | Domain, cron, calendar, forecast, scheduling engine and storage contract |
+| scheduler-persistence | Spring JDBC storage, transactions, execution ledger, outbox, schema and locking |
+| scheduler-runtime | Independent scheduler cycle and outbox publishing |
+| scheduler-app | REST, SchedulerLifecycle, OutboxPublisherLifecycle, SchedulerMetrics |
+| dispatch-transport | RabbitMQ transport and execution protocol |
+| tenant-executor | Optional standalone Java reference executor, HTTP client and local command handlers |
+
+## Java package layout
+
+All packages use `io.kalachakra.dispatch`.
+
+| Module | Packages |
+|---|---|
+| scheduler-core | domain, domain.calendar, cron, engine, repository |
+| scheduler-persistence | persistence, persistence.jdbc |
+| scheduler-runtime | runtime.scheduling, runtime.publishing |
+| scheduler-app | app.api, app.calendar, app.config, app.lifecycle, app.metrics |
+| dispatch-transport | transport |
+| tenant-executor | executor |
+
+The core engine depends on `ScheduleRepository`, not the JDBC implementation. The
+persistence adapter owns the transactional insert hook so job/schedule creation and
+schedule/fire/outbox state changes remain atomic. The core has no JDBC or Spring
+imports and no checked SQL exceptions. CalendarInput and
+identifier validation live in the pure domain; Excel/CSV parsing stays in app.calendar.
+The publisher performs one batch, while the Spring lifecycle starts/stops its
+periodic thread. The scheduler cycle likewise runs independently of Spring.
+
+## Build
+
+Full JDK 21 and Maven 3.9+:
+```sh
+mvn clean verify
+```
+
+The server executable is scheduler-app/target/scheduler-app-0.22.0.jar.
+The optional worker executable is tenant-executor/target/tenant-executor-0.22.0-exec.jar.
+The worker has no database module or JDBC driver dependencies.
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Runtime and build | Java 21, Maven 3.9+ |
+| Server/API | Spring Boot 4.2.1, Spring MVC, Jackson 3 |
+| Scheduling | cron-utils 9.2.1 and the Java time API; no Quartz |
+| Persistence | Spring JDBC 7.1.1, JdbcTemplate, NamedParameterJdbcTemplate, TransactionTemplate, HikariCP; no ORM |
+| Broker | Spring AMQP 4.2.1, RabbitTemplate, RabbitAdmin, cached channels, MANUAL acknowledgements and persistent RabbitMQ messages |
+| Databases | H2 (local), PostgreSQL and Oracle |
+| Observability | SLF4J 2.0.20, Logback 1.6.8, Micrometer, Actuator, Prometheus |
+| API documentation | Springdoc OpenAPI 3.3.1 and Swagger UI |
+| Calendar files | Apache POI 5.4.1, Commons CSV 1.14.1 |
+| Tests | JUnit Jupiter 6.1.3, Spring Boot test, real RabbitMQ opt-in tests, executable smoke scripts |
+
+Versions managed through the Spring Boot BOM unless explicitly pinned. See the
+module POMs for dependency definitions.
+
+## Release notes — 0.22.0
+
+- Application-level SLF4J/Logback logging across all six modules, with configurable
+  levels and stable correlation fields. See [Logging and operator playbook](docs/LOGGING.md).
+- Routine polling, lease renewals and successful heartbeats do not produce logs;
+  repeated loop errors are throttled, while metrics still count every error.
+- All detailed documentation is under `docs/`.
+- No schema, queue topology, REST contract or scheduling-policy changes from 0.21.0.
+  Existing matching 0.21.0 installations require no database or broker migration.
+- If upgrading from before 0.21.0, read [broker upgrade instructions](docs/BROKER.md):
+  immutable RabbitMQ queue arguments changed in 0.21.0. Mixed-version rolling
+  upgrades have not been tested.
+
+## Start server locally
+
+```sh
+java -jar scheduler-app/target/scheduler-app-0.22.0.jar
+```
+
+Binds to localhost; H2 at ./data/kalachakra by default. Scheduler enabled,
+publisher disabled. Jobs can be configured and occurrences created without
+RabbitMQ; they remain in the outbox until the publisher is enabled.
+
+```sh
+BASE=http://127.0.0.1:8080/api/tenants
+curl -X POST "$BASE" -H 'Content-Type: application/json' -d '{"id":"finance"}'
+curl -X POST "$BASE/finance/groups" -H 'Content-Type: application/json' -d '{"id":"linux"}'
+curl -X POST "$BASE/finance/jobs" -H 'Content-Type: application/json' -d '{
+ "id":"report","groupId":"linux","handler":"echo","payload":"hello",
+ "maxAttempts":3,"cron":"0 9 * * MON-FRI","zone":"Asia/Kolkata",
+ "policy":"FIRE_ONCE","catchUpLimit":10
+}'
+curl -X POST "$BASE/finance/jobs/report/trigger"
+curl "$BASE/finance/jobs/report/executions"
+```
+
+## Enable RabbitMQ dispatch and start an executor
+
+Start local RabbitMQ before enabling publishing. The application config is
+`scheduler-app/src/main/resources/application.yml`. Publisher and executor
+must agree on AMQP_URI and RABBIT_QUORUM. The root RabbitMQ vhost is `/%2F`.
+
+For local testing, generate a tenant secret, create a protected external
+`executor-api.yml` and start the server:
+
+```sh
+export FINANCE_EXECUTOR_TOKEN="$(openssl rand -hex 32)"
+export AMQP_URI="amqp://guest:guest@localhost:5672/%2F"
+export RABBIT_QUORUM=true
+export PUBLISHER_ENABLED=true
+cat > executor-api.yml <<'YAML'
+kalachakra:
+  executor-tokens:
+    finance: "${FINANCE_EXECUTOR_TOKEN}"
+YAML
+java -jar scheduler-app/target/scheduler-app-0.22.0.jar \
+  --spring.config.additional-location=file:./executor-api.yml
+```
+
+Use the same tenant/group/job creation calls above; in another terminal
+supply the same secret securely and run:
+
+```sh
+export EXECUTION_API_URL=http://127.0.0.1:8080
+export TENANT_ID=finance
+export EXECUTOR_TOKEN="$FINANCE_EXECUTOR_TOKEN"
+export EXECUTOR_QUEUE=kalachakra.finance.linux
+export AMQP_URI="amqp://guest:guest@localhost:5672/%2F"
+export RABBIT_QUORUM=true
+export EXECUTOR_SLOTS=2
+export EXECUTOR_RETRY_DELAY_SECONDS=5
+java -jar tenant-executor/target/tenant-executor-0.22.0-exec.jar
+```
+
+The local guest broker is for development only. Set classic queues with
+`RABBIT_QUORUM=false` consistently before provisioning if desired.
+No manual exchanges or queue creation; the publisher creates execution and DLQ
+routes on first dispatch, and the executor creates the delayed retry queue at
+startup. Three durable queues per active tenant/group, not per job. Retry TTL
+must match across executor instances sharing a group. For custom executors,
+authentication, leases, result callbacks and command allowlists, read
+[Execution API](docs/EXECUTION-API.md) and [Broker](docs/BROKER.md).
+
+### Configuration reference
+
+| Server setting/environment variable | Default / meaning |
+|---|---|
+| SERVER_ADDRESS / SERVER_PORT | 127.0.0.1 / 8080 |
+| SCHEDULER_ENABLED / PUBLISHER_ENABLED | true / false |
+| SCHEDULER_POLL_MS / SCHEDULER_BATCH_SIZE | 1000 ms / 100 |
+| MISFIRE_GRACE_SECONDS | 30 |
+| INITIALIZE_H2 | true; false for external database |
+| SCHEDULER_JDBC_URL / SCHEDULER_DB_USER / SCHEDULER_DB_PASSWORD | local H2 / sa / empty |
+| DB_POOL_SIZE | 16 |
+| AMQP_URI | local guest broker, root vhost |
+| RABBIT_QUORUM | true; same on both deployables |
+| OPENAPI_ENABLED / SWAGGER_UI_ENABLED | true / true |
+| KALACHAKRA_LOG_LEVEL | INFO; DEBUG for application diagnostics |
+| LOGGING_FILE_NAME | unset; stdout, optional server file logging |
+
+Executor: EXECUTION_API_URL, TENANT_ID, EXECUTOR_TOKEN, EXECUTOR_QUEUE and
+AMQP_URI required; EXECUTOR_SLOTS defaults to 2, EXECUTOR_RETRY_DELAY_SECONDS
+to 5 (range 1–86400), RABBIT_QUORUM to true, EXECUTOR_COMMAND_FILE optional,
+KALACHAKRA_LOG_LEVEL defaults to INFO.
+
+## Interactive API documentation (Swagger UI)
+
+Springdoc OpenAPI is integrated only in `scheduler-app`. It generates the OpenAPI
+spec from the actual Spring REST controllers and enriches it with operation
+descriptions, request examples, file upload/download schemas and executor bearer
+authentication. No Springdoc dependency is added to the scheduling core or tenant executor.
+
+### Access the documentation
+
+1. Start the server using the local H2 settings above. No RabbitMQ is needed for
+   API exploration; the publisher defaults to disabled.
+2. In a browser open **http://localhost:8080/swagger-ui.html** (redirects to Swagger UI).
+   The direct page is http://localhost:8080/swagger-ui/index.html.
+3. Expand **Tenant and job management** → **Create tenant** → **Try it out**.
+   Use the example JSON with ID finance and press **Execute**. Expect HTTP 201.
+4. Create execution group linux, create job report, then list/get the job.
+   Try **Trigger manually** and inspect execution history. HTTP 202 means a fire
+   was accepted; if publishing is disabled it remains pending in the database.
+5. Under **Business calendars**, download the Excel template or create calendar
+   versions through JSON. Under **Scheduling policies and forecast**, set policies
+   and query forecast (adjust UTC dates to a future interval).
+6. For **Executor callbacks**, configure a tenant secret on the server (see
+   [Execution API](docs/EXECUTION-API.md)). Click **Authorize**, choose tenantBearer,
+   enter the secret itself (without the Bearer prefix), then authorize. Use a real
+   execution ID and claim token. Do not manually claim work in a live environment.
+   Management APIs are not authenticated by this button.
+
+### API URLs
+
+| Purpose | URL |
+|---|---|
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| OpenAPI JSON | http://localhost:8080/v3/api-docs |
+| OpenAPI YAML | http://localhost:8080/v3/api-docs.yaml |
+
+Use the actual host/port when overriding SERVER_PORT or deploying through a gateway.
+The OpenAPI JSON/YAML can also be imported into Postman or other OpenAPI tooling.
+A verified portable copy is included at [docs/openapi.json](docs/openapi.json).
+For multipart CSV imports, use the documented curl example with the JSON definition
+part explicitly typed as application/json if the client does not set the part media type.
+
+Swagger UI and spec are enabled by default for local development. Set
+`SWAGGER_UI_ENABLED=false` and `OPENAPI_ENABLED=false` in production unless you
+intentionally expose both behind authenticated access. Do not publish management
+endpoints or real tenant tokens. Swagger documentation is not an authentication layer.
+
+**Documentation:** [API reference with 40 examples](docs/API-REFERENCE.md) ·
+[High-level architecture and key module design](docs/ARCHITECTURE.md) ·
+[Broker configuration and operational guide](docs/BROKER.md).
+
+## Deploy independently
+
+Scheduler: SCHEDULER_ENABLED=true, PUBLISHER_ENABLED=false.
+Publisher: SCHEDULER_ENABLED=false, PUBLISHER_ENABLED=true.
+API-only: set both false. All server roles share the same DB. Publisher uses
+AMQP_URI (default local guest broker); RABBIT_QUORUM defaults to true.
+Use identical queue-type settings across components. Server instances have distinct
+ports and shared-database configuration. No cluster-wide global scheduler lock. Multiple scheduler and publisher instances can run active-active against the same database. Use an HA database and broker for production. An active/passive standby needs deployment-controlled promotion; no automatic leader service is required or provided.
+
+Reference executor setup and API contract: [EXECUTION-API.md](docs/EXECUTION-API.md).
+The server does not run tenant code. Configure authentication, TLS, RabbitMQ
+tenant routing permissions and management endpoint access before remote exposure.
+
+## Database schema — fresh installation
+
+All 13 tables, columns, primary keys, foreign keys, unique indexes and other indexes
+are defined directly in the initial schema. No migration statements or seed data
+updates are needed. H2 uses the complete same standalone SQL resource through
+`JdbcStore.initialize()`; it may initialize an already-created matching schema without
+changing it. PostgreSQL and Oracle scripts are intended to be run once on an empty
+dedicated schema.
+
+| Database | SQL file |
+|---|---|
+| PostgreSQL | `scheduler-persistence/src/main/resources/db/postgresql.sql` |
+| Oracle | `scheduler-persistence/src/main/resources/db/oracle.sql` |
+| H2 | `scheduler-persistence/src/main/resources/db/h2.sql` |
+
+For PostgreSQL, connect with an authorized schema owner, then:
+```sh
+psql -v ON_ERROR_STOP=1 -d kalachakra -f scheduler-persistence/src/main/resources/db/postgresql.sql
+```
+For Oracle, connect to the intended schema using SQL*Plus or SQLcl and run:
+```sql
+WHENEVER SQLERROR EXIT SQL.SQLCODE
+@scheduler-persistence/src/main/resources/db/oracle.sql
+```
+Set `INITIALIZE_H2=false` for external databases and supply `SCHEDULER_JDBC_URL`,
+`SCHEDULER_DB_USER` and `SCHEDULER_DB_PASSWORD` through protected environment/config.
+Default local H2 initializes automatically; no manual install is necessary.
+Hikari pool size is `DB_POOL_SIZE` (default 16).
+
+The consolidated schema is unchanged from 0.21.0. It is not an upgrade
+script; do not run the PostgreSQL/Oracle scripts against an existing populated schema.
+No migration is supplied for incomplete or older installations.
+
+| Table | Purpose |
+|---|---|
+| TENANTS | Tenant registration |
+| EXECUTION_GROUPS | Tenant/group queue routing only |
+| JOBS | Handler, payload, configured attempt ceiling |
+| SCHEDULES | Cron, trigger settings, next fire, locking version |
+| FIRES | Scheduling occurrence ledger |
+| BUSINESS_CALENDARS | Immutable calendar revisions |
+| CALENDAR_DATES | Holiday / working overrides |
+| SCHEDULE_CALENDAR_MEMBERS | Versioned calendar set membership |
+| EXECUTIONS | Current execution state and fenced claim |
+| EXECUTION_ATTEMPTS | Individual run attempt history |
+| EVENT_OUTBOX | Reliable at-least-once publishing |
+| EXECUTORS | Optional worker heartbeat registry |
+| MISFIRE_AUDIT | Missed occurrence / release or drop history |
+
+13 tables. Prior group concurrency and job priority columns are removed.
+No forecast table; predictions are read-only. Retry limits are part of the
+job metadata, while the retry decision and delay are tenant-owned.
+
+## Scheduling functionality
+
+- Five-field UNIX cron with day-of-month/day-of-week OR semantics when both are
+  restricted, ranges, lists, steps and names. No Quartz extensions.
+- Time zones and DST: skip gaps; earlier offset on repeated local time.
+- Trigger types CRON, ONCE, FIXED_RATE, FIXED_DELAY (one per job).
+- Pause/resume and manual triggering. Ad-hoc triggers do not move recurring
+  schedule and bypass calendar rules; execution windows still apply on claim.
+- SKIP, FIRE_ONCE, bounded CATCH_UP, HOLD with recovery audit and release/drop.
+- Execution windows, optional overlap ALLOW, WAIT, SKIP; no group-level limit.
+- Immutable calendar versions, import/export through JSON/CSV/XLSX; calendar preview,
+  revision-impact and expiry checks, preceding/following business day and fiscal
+  rules, multiple calendars with AND/OR/exclusions.
+- Forecast single job or tenant, read-only, with fixed-delay forecasting limited to
+  the next known occurrence. Durable execution history and retry attempt history.
+- Active-active scheduling acquisition and outbox publisher leasing; no broker
+  dependency during schedule configuration and database fire creation.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | High-level architecture, key modules and state transitions |
+| [API-REFERENCE.md](docs/API-REFERENCE.md) | All 40 REST operations and curl examples |
+| [openapi.json](docs/openapi.json) | Portable OpenAPI definition |
+| [CALENDARS.md](docs/CALENDARS.md) | JSON/CSV/XLSX calendar definitions, revisions and assignments |
+| [COMPOSITION-AND-FORECAST.md](docs/COMPOSITION-AND-FORECAST.md) | Multiple calendars and forecast |
+| [POLICIES.md](docs/POLICIES.md) | Trigger, window, overlap, misfire policies and controlled recovery |
+| [EXECUTION-API.md](docs/EXECUTION-API.md) | Tenant executor configuration, protocol and result reporting |
+| [BROKER.md](docs/BROKER.md) | Queue topology, RabbitMQ configuration, retry/DLQ and migration |
+| [OPERATIONAL-BEHAVIOUR.md](docs/OPERATIONAL-BEHAVIOUR.md) | Failure, downtime, recovery, audit and HA scenarios |
+| [LOGGING.md](docs/LOGGING.md) | Log levels, correlation, configuration and troubleshooting |
+| [Verification results](verification/RESULTS.md) | Actual test outcomes, reproducibility and limitations |
+
+Monitor `/actuator/health`, `/actuator/metrics` and `/actuator/prometheus`
+alongside database and broker monitoring. Logs default to INFO and stdout.
+Use `KALACHAKRA_LOG_LEVEL=DEBUG` for per-execution details; avoid full framework
+wire/SQL tracing. Protect logs, metrics, Swagger and management endpoints before
+remote exposure.
+
+## Operational guarantees and limits
+
+The database CAS prevents duplicate acquisition of the same current schedule
+version. The outbox and broker are at-least-once; tenant handlers must use an
+execution ID as an idempotency key for external effects. A lease can expire
+while old work continues, so lease fencing protects database outcomes, not
+external business side effects. Execution APIs are tenant-scoped and require
+a configured bearer token. Management APIs are intentionally local-only
+unless secured by deployment infrastructure. No resource management,
+priority or centralized retry scheduling. The reference executor uses a durable
+per-group RabbitMQ delay queue; quorum mode uses at-least-once dead-lettering.
+Classic mode has weaker broker-side dead-letter guarantees. See [broker guide](docs/BROKER.md).
+See verification/RESULTS.md for actual test outcomes and remaining validations.
+
+
+## Contributing, security and license
+
+- [Contributing](CONTRIBUTING.md) — development and change guidelines.
+- [Security policy](SECURITY.md) — private reporting and deployment precautions.
+- [Changelog](CHANGELOG.md) — release changes.
+- [License](LICENSE) — Apache License 2.0.
+
+This is a pre-1.0 project. Evaluate security, database and broker behavior,
+operational resilience and capacity in your own environment before production use.

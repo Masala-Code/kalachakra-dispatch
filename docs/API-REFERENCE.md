@@ -1,0 +1,441 @@
+# REST API reference — Kalachakra Dispatch v0.22.0
+
+40 application REST operations. Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
+
+## Preparation
+
+```bash
+BASE=http://127.0.0.1:8080
+EXECUTION_ID=replace-with-real-execution-id
+HELD_EXECUTION_ID=replace-with-real-held-execution-id
+```
+
+Create tenant, group and job first. Use the ID from manual trigger or execution history. For executor callbacks, set FINANCE_EXECUTOR_TOKEN to the server's tenant secret (see [Execution API](EXECUTION-API.md)). Generate a fresh random claim token per new claim; reuse it for renew/complete and uncertain retries. Manually claim only in a sandbox without live workers. Release/drop require an actual HELD execution. Calendar composition requires india-v1 and uk-v1; create india-v2 before revision impact. Adjust example dates to future forecast windows and calendar validity. For Excel, fill the downloaded template and save calendar.xlsx; CSV needs header Date,Day Type,Description. The examples are independent; duplicate creation returns a conflict.
+
+## Status and response conventions
+
+200 JSON (except downloads); 201 creates resource; 202 accepts manual firing, not completion; 204 no body. Management/calendar errors: 400 invalid input, 404 missing, 409 duplicate/conflict, 503 database error where handled. Executor callbacks: 401 missing/incorrect bearer, 404 missing/outside tenant, 409 stale claim or conflicting outcome; unexpected database failures may return 500. Malformed bodies may also be rejected by Spring. Management APIs have no built-in authentication; restrict to localhost or secured gateway.
+
+## Tenant and job management
+
+### Create tenant
+
+`POST /api/tenants` — **201**; documented errors: 400, 409, 503
+
+Creates a tenant namespace. IDs: 1–63 letters, digits, underscore or hyphen.
+
+```bash
+curl -i -X POST -H 'Content-Type: application/json' -d '{"id":"finance"}' "$BASE/api/tenants"
+```
+
+### Create execution group
+
+`POST /api/tenants/{tenant}/groups` — **201**; documented errors: 400, 409, 503
+
+Creates tenant/group queue routing metadata; no central concurrency limit.
+
+```bash
+curl -i -X POST -H 'Content-Type: application/json' -d '{"id":"linux"}' "$BASE/api/tenants/finance/groups"
+```
+
+### List execution groups
+
+`GET /api/tenants/{tenant}/groups` — **200**; documented errors: 400, 503
+
+List routing groups and queue names.
+
+```bash
+curl -i "$BASE/api/tenants/finance/groups"
+```
+
+### Create job and schedule
+
+`POST /api/tenants/{tenant}/jobs` — **201**; documented errors: 400, 409, 503
+
+Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional.
+
+```bash
+curl -i -X POST -H 'Content-Type: application/json' -d '{"id":"report","groupId":"linux","handler":"echo","payload":"hello","maxAttempts":3,"cron":"0 9 * * MON-FRI","zone":"Asia/Kolkata","policy":"FIRE_ONCE","catchUpLimit":5,"startPaused":false}' "$BASE/api/tenants/finance/jobs"
+```
+
+### List jobs
+
+`GET /api/tenants/{tenant}/jobs` — **200**; documented errors: 400, 503
+
+Returns schedules for the tenant.
+
+```bash
+curl -i "$BASE/api/tenants/finance/jobs"
+```
+
+### Get job schedule
+
+`GET /api/tenants/{tenant}/jobs/{job}` — **200**; documented errors: 400, 404, 503
+
+Returns schedule, next fire, calendar and settings.
+
+```bash
+curl -i "$BASE/api/tenants/finance/jobs/report"
+```
+
+### Replace job schedule
+
+`PUT /api/tenants/{tenant}/jobs/{job}` — **200**; documented errors: 400, 404, 409, 503
+
+Replaces expression, timezone and recovery policy; resets trigger to CRON. Preserves fire history. Rejects pending fixed-delay run.
+
+```bash
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"cron":"30 9 * * MON-FRI","zone":"Asia/Kolkata","policy":"FIRE_ONCE","catchUpLimit":5}' "$BASE/api/tenants/finance/jobs/report"
+```
+
+### Pause schedule
+
+`POST /api/tenants/{tenant}/jobs/{job}/pause` — **204**; documented errors: 400, 404, 409, 503
+
+Stops recurring scheduling. Manual triggers remain possible; existing executions are not cancelled.
+
+```bash
+curl -i -X POST "$BASE/api/tenants/finance/jobs/report/pause"
+```
+
+### Resume schedule
+
+`POST /api/tenants/{tenant}/jobs/{job}/resume` — **204**; documented errors: 400, 404, 409, 503
+
+Reactivates schedule; skips elapsed pause occurrences.
+
+```bash
+curl -i -X POST "$BASE/api/tenants/finance/jobs/report/resume"
+```
+
+### Trigger manually
+
+`POST /api/tenants/{tenant}/jobs/{job}/trigger` — **202**; documented errors: 400, 404, 409, 503
+
+Creates an ad-hoc fire, execution and outbox entry without moving recurring next fire. Bypasses calendar; execution window still checked.
+
+```bash
+curl -i -X POST "$BASE/api/tenants/finance/jobs/report/trigger"
+```
+
+### List execution history
+
+`GET /api/tenants/{tenant}/jobs/{job}/executions` — **200**; documented errors: 400, 503
+
+Returns status, attempt count and result; no claim token.
+
+```bash
+curl -i "$BASE/api/tenants/finance/jobs/report/executions?limit=100"
+```
+
+### List execution attempts
+
+`GET /api/tenants/{tenant}/jobs/{job}/executions/{id}/attempts` — **200**; documented errors: 400, 404, 503
+
+Per-attempt status, start/end timestamps and result. Execution ID must belong to job.
+
+```bash
+curl -i "$BASE/api/tenants/finance/jobs/report/executions/$EXECUTION_ID/attempts"
+```
+
+### List executor heartbeats
+
+`GET /api/tenants/{tenant}/executors` — **200**; documented errors: 400, 503
+
+Returns executor ID, queue and last-seen epoch milliseconds.
+
+```bash
+curl -i "$BASE/api/tenants/finance/executors"
+```
+
+## Scheduling policies and forecast
+
+### Assign one calendar
+
+`PUT /api/tenants/{tenant}/jobs/{job}/calendar` — **200**; documented errors: 400, 404, 409, 503
+
+Assign existing calendar and rule. Set id and rule null to clear.
+
+```bash
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"id":"india-v1","rule":"BUSINESS_DAY"}' "$BASE/api/tenants/finance/jobs/report/calendar"
+```
+
+### Assign calendar composition
+
+`PUT /api/tenants/{tenant}/jobs/{job}/calendars` — **200**; documented errors: 400, 404, 409, 503
+
+AND/OR included calendars, exclusion holidays and rule. Null mode/rule and empty members clears composition.
+
+```bash
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"mode":"AND","include":["india-v1","uk-v1"],"exclude":[],"rule":"BUSINESS_DAY"}' "$BASE/api/tenants/finance/jobs/report/calendars"
+```
+
+### Forecast one job
+
+`GET /api/tenants/{tenant}/jobs/{job}/forecast` — **200**; documented errors: 400, 404, 503
+
+Read-only future occurrences. from defaults to DB now; end must be future; range <=366 days; limit 1–10000.
+
+```bash
+curl -i "$BASE/api/tenants/finance/jobs/report/forecast?from=2027-01-01T00:00:00Z&to=2027-01-08T00:00:00Z&limit=100"
+```
+
+### Forecast tenant jobs
+
+`GET /api/tenants/{tenant}/forecast` — **200**; documented errors: 400, 404, 503
+
+Forecast up to 1000 jobs; ordered by scheduled time with counts and notes.
+
+```bash
+curl -i "$BASE/api/tenants/finance/forecast?from=2027-01-01T00:00:00Z&to=2027-01-08T00:00:00Z&limit=100"
+```
+
+### Set execution window
+
+`PUT /api/tenants/{tenant}/jobs/{job}/window` — **200**; documented errors: 400, 404, 409, 503
+
+Local job timezone; start inclusive/end exclusive; overnight supported; null/null clears. Outside-window execution is skipped at claim.
+
+```bash
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"start":"08:00","end":"18:00"}' "$BASE/api/tenants/finance/jobs/report/window"
+```
+
+### Set job overlap policy
+
+`PUT /api/tenants/{tenant}/jobs/{job}/overlap` — **200**; documented errors: 400, 404, 409, 503
+
+ALLOW, WAIT or SKIP. ALLOW with concurrency 0 is unlimited. WAIT/SKIP coordinate leases for this job only.
+
+```bash
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"policy":"WAIT","concurrency":1}' "$BASE/api/tenants/finance/jobs/report/overlap"
+```
+
+### Set trigger type
+
+`PUT /api/tenants/{tenant}/jobs/{job}/trigger-type` — **200**; documented errors: 400, 404, 409, 503
+
+Replaces single trigger: CRON, ONCE, FIXED_RATE, FIXED_DELAY. UTC start; intervalMs 1000–31536000000 for rate/delay. ONCE uses 0; CRON null start and 0 interval.
+
+```bash
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"type":"FIXED_RATE","start":"2027-01-04T03:30:00Z","intervalMs":3600000}' "$BASE/api/tenants/finance/jobs/report/trigger-type"
+```
+
+### List misfire audit
+
+`GET /api/tenants/{tenant}/jobs/{job}/misfires` — **200**; documented errors: 400, 503
+
+Lists bounded recovery audit ranges and fire references; calendar-filtered dates are not misfires.
+
+```bash
+curl -i "$BASE/api/tenants/finance/jobs/report/misfires?limit=100"
+```
+
+### Set misfire recovery
+
+`PUT /api/tenants/{tenant}/jobs/{job}/recovery` — **200**; documented errors: 400, 404, 409, 503
+
+SKIP, FIRE_ONCE, CATCH_UP or HOLD; catchUpLimit 1–1000; maxLatenessMs 0 unlimited, up to 365 days.
+
+```bash
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"policy":"HOLD","catchUpLimit":5,"maxLatenessMs":86400000}' "$BASE/api/tenants/finance/jobs/report/recovery"
+```
+
+### Release held execution
+
+`POST /api/tenants/{tenant}/jobs/{job}/executions/{execution}/release` — **204**; documented errors: 400, 409, 503
+
+Changes HELD execution to PENDING and outbox to READY. Requires actual held ID.
+
+```bash
+curl -i -X POST "$BASE/api/tenants/finance/jobs/report/executions/$HELD_EXECUTION_ID/release"
+```
+
+### Drop held execution
+
+`POST /api/tenants/{tenant}/jobs/{job}/executions/{execution}/drop` — **204**; documented errors: 400, 409, 503
+
+Changes HELD execution to SKIPPED and outbox to CANCELLED; audit retained.
+
+```bash
+curl -i -X POST "$BASE/api/tenants/finance/jobs/report/executions/$HELD_EXECUTION_ID/drop"
+```
+
+## Business calendars
+
+### Create simple calendar
+
+`POST /api/tenants/{tenant}/calendars` — **201**; documented errors: 400, 404, 409, 503
+
+Creates immutable calendar; weekdays, holidays, working overrides.
+
+```bash
+curl -i -X POST -H 'Content-Type: application/json' -d '{"id":"india","workingDays":["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"],"holidays":["2027-01-26"],"workingOverrides":[],"fiscalYearStartMonth":4}' "$BASE/api/tenants/finance/calendars"
+```
+
+### Get calendar
+
+`GET /api/tenants/{tenant}/calendars/{calendar}` — **200**; documented errors: 400, 404, 503
+
+Returns stored calendar by exact revision or simple calendar key.
+
+```bash
+curl -i "$BASE/api/tenants/finance/calendars/india-v1"
+```
+
+### Create versioned calendar
+
+`POST /api/tenants/{tenant}/calendars/versions` — **201**; documented errors: 400, 404, 409, 503
+
+Creates immutable revision, key id-vN. Effective dates bound coverage; existing assignments do not switch automatically.
+
+```bash
+curl -i -X POST -H 'Content-Type: application/json' -d '{"id":"india","version":1,"name":"India 2027","effectiveFrom":"2027-01-01","effectiveTo":"2027-12-31","workingDays":["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"],"fiscalYearStartMonth":4,"exceptions":[{"date":"2027-01-26","type":"NON_WORKING","description":"Republic Day"}]}' "$BASE/api/tenants/finance/calendars/versions"
+```
+
+### List calendars
+
+`GET /api/tenants/{tenant}/calendars` — **200**; documented errors: 400, 404, 503
+
+Returns all tenant calendar revisions.
+
+```bash
+curl -i "$BASE/api/tenants/finance/calendars"
+```
+
+### Download Excel calendar template
+
+`GET /api/tenants/{tenant}/calendars/template.xlsx` — **200**; documented errors: 400, 404, 503
+
+Download two-sheet template with tenant prefilled.
+
+```bash
+curl -fS -o calendar-template.xlsx "$BASE/api/tenants/finance/calendars/template.xlsx"
+```
+
+### Import Excel calendar
+
+`POST /api/tenants/{tenant}/calendars/import/xlsx` — **201**; documented errors: 400, 404, 409, 503
+
+Multipart file part with completed workbook. Tenant must match; literal cells only; max 2 MiB.
+
+```bash
+curl -i -X POST -F "file=@calendar.xlsx" "$BASE/api/tenants/finance/calendars/import/xlsx"
+```
+
+### Import CSV calendar exceptions
+
+`POST /api/tenants/{tenant}/calendars/import/csv` — **201**; documented errors: 400, 404, 409, 503
+
+Multipart definition part is JSON CalendarInput with empty exceptions; file part is UTF-8 CSV with Date,Day Type,Description headers. Max 2 MiB.
+
+```bash
+curl -i -X POST -F 'definition={"id":"uk","version":1,"name":"UK 2027","effectiveFrom":"2027-01-01","effectiveTo":"2027-12-31","workingDays":["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"],"fiscalYearStartMonth":4,"exceptions":[]};type=application/json' -F "file=@calendar.csv" "$BASE/api/tenants/finance/calendars/import/csv"
+```
+
+### Export Excel calendar
+
+`GET /api/tenants/{tenant}/calendars/{calendar}/xlsx` — **200**; documented errors: 400, 404, 503
+
+Downloads full calendar in two-sheet workbook.
+
+```bash
+curl -fS -o india-v1.xlsx "$BASE/api/tenants/finance/calendars/india-v1/xlsx"
+```
+
+### Export CSV exceptions
+
+`GET /api/tenants/{tenant}/calendars/{calendar}/csv` — **200**; documented errors: 400, 404, 503
+
+Downloads exception dates and descriptions; definition metadata not included.
+
+```bash
+curl -fS -o india-v1.csv "$BASE/api/tenants/finance/calendars/india-v1/csv"
+```
+
+### Preview calendar year
+
+`GET /api/tenants/{tenant}/calendars/{calendar}/preview` — **200**; documented errors: 400, 404, 503
+
+Returns each date, coverage, business-day status and exception type.
+
+```bash
+curl -i "$BASE/api/tenants/finance/calendars/india-v1/preview?year=2027"
+```
+
+### Preview revision impact
+
+`GET /api/tenants/{tenant}/calendars/{calendar}/impact` — **200**; documented errors: 400, 404, 503
+
+Read-only potential next-fire changes for assigned jobs when replacing calendar with candidate revision of same logical calendar.
+
+```bash
+curl -i "$BASE/api/tenants/finance/calendars/india-v1/impact?candidate=india-v2"
+```
+
+### List expiring calendars
+
+`GET /api/tenants/{tenant}/calendars/expiry` — **200**; documented errors: 400, 404, 503
+
+Returns validity ends on or before cutoff, including expired calendars; withinDays 0–366.
+
+```bash
+curl -i "$BASE/api/tenants/finance/calendars/expiry?withinDays=30"
+```
+
+## Executor callbacks
+
+### Claim execution
+
+`POST /api/tenants/{tenant}/executions/{id}/claim` — **200**; documented errors: 400, 401, 404
+
+Acquire fenced lease. CLAIMED permits execution; BUSY defer; TERMINAL includes optional `terminalStatus` (SUCCEEDED, FAILED, SKIPPED) and must not execute again; REJECTED wrong group. The reference executor transfers FAILED and REJECTED deliveries to its DLQ before ack. Reuse same token on uncertain retry. Lease 3–3600 seconds.
+
+```bash
+curl -i -X POST -H "Authorization: Bearer $FINANCE_EXECUTOR_TOKEN" -H 'Content-Type: application/json' -d '{"groupId":"linux","token":"12345678-1234-4abc-8abc-1234567890ab","leaseSeconds":60}' "$BASE/api/tenants/finance/executions/$EXECUTION_ID/claim"
+```
+
+### Renew execution lease
+
+`POST /api/tenants/{tenant}/executions/{id}/renew` — **204**; documented errors: 400, 401, 404, 409
+
+Extend live lease with claim token. 409 means lost or expired claim.
+
+```bash
+curl -i -X POST -H "Authorization: Bearer $FINANCE_EXECUTOR_TOKEN" -H 'Content-Type: application/json' -d '{"token":"12345678-1234-4abc-8abc-1234567890ab","leaseSeconds":60}' "$BASE/api/tenants/finance/executions/$EXECUTION_ID/renew"
+```
+
+### Report execution outcome
+
+`POST /api/tenants/{tenant}/executions/{id}/complete` — **204**; documented errors: 400, 401, 404, 409
+
+SUCCEEDED, FAILED or RETRY. Matching token and attempt required. Identical completion idempotent. RETRY returns PENDING; tenant must retain or confirm transfer to its retry queue. 409 stale/conflicting outcome.
+
+```bash
+curl -i -X POST -H "Authorization: Bearer $FINANCE_EXECUTOR_TOKEN" -H 'Content-Type: application/json' -d '{"token":"12345678-1234-4abc-8abc-1234567890ab","attempt":1,"outcome":"SUCCEEDED","result":"done"}' "$BASE/api/tenants/finance/executions/$EXECUTION_ID/complete"
+```
+
+### Register executor heartbeat
+
+`POST /api/tenants/{tenant}/executions/heartbeat` — **204**; documented errors: 400, 401, 404
+
+Record worker liveness for existing tenant/group. Worker IDs should be unique across platform.
+
+```bash
+curl -i -X POST -H "Authorization: Bearer $FINANCE_EXECUTOR_TOKEN" -H 'Content-Type: application/json' -d '{"workerId":"finance-worker-1","groupId":"linux"}' "$BASE/api/tenants/finance/executions/heartbeat"
+```
+
+## Operational endpoints (Actuator)
+
+Excluded from scheduler OpenAPI. Secure independently.
+
+| Endpoint | Example | Purpose |
+|---|---|---|
+| GET /actuator | `curl "$BASE/actuator"` | Discovery |
+| GET /actuator/health | `curl "$BASE/actuator/health"` | Health |
+| GET /actuator/info | `curl "$BASE/actuator/info"` | Application information |
+| GET /actuator/metrics | `curl "$BASE/actuator/metrics"` | Meter names |
+| GET /actuator/metrics/kalachakra.outbox.pending | `curl "$BASE/actuator/metrics/kalachakra.outbox.pending"` | Meter detail |
+| GET /actuator/prometheus | `curl "$BASE/actuator/prometheus"` | Prometheus scrape |
+
+See [README](../README.md) for Swagger and OpenAPI URLs.
+

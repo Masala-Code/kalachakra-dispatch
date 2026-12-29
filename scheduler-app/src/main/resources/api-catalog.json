@@ -1,0 +1,707 @@
+[
+  {
+    "tag": "Tenant and job management",
+    "method": "POST",
+    "path": "/api/tenants",
+    "summary": "Create tenant",
+    "description": "Creates a tenant namespace. IDs: 1–63 letters, digits, underscore or hyphen.",
+    "status": "201",
+    "body": {
+      "id": "finance"
+    },
+    "errors": [
+      "400",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/groups",
+    "summary": "Create execution group",
+    "description": "Creates tenant/group queue routing metadata; no central concurrency limit.",
+    "status": "201",
+    "body": {
+      "id": "linux"
+    },
+    "errors": [
+      "400",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/groups",
+    "summary": "List execution groups",
+    "description": "List routing groups and queue names.",
+    "status": "200",
+    "errors": [
+      "400",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/jobs",
+    "summary": "Create job and schedule",
+    "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional.",
+    "status": "201",
+    "body": {
+      "id": "report",
+      "groupId": "linux",
+      "handler": "echo",
+      "payload": "hello",
+      "maxAttempts": 3,
+      "cron": "0 9 * * MON-FRI",
+      "zone": "Asia/Kolkata",
+      "policy": "FIRE_ONCE",
+      "catchUpLimit": 5,
+      "startPaused": false
+    },
+    "errors": [
+      "400",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/jobs",
+    "summary": "List jobs",
+    "description": "Returns schedules for the tenant.",
+    "status": "200",
+    "errors": [
+      "400",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/jobs/{job}",
+    "summary": "Get job schedule",
+    "description": "Returns schedule, next fire, calendar and settings.",
+    "status": "200",
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "PUT",
+    "path": "/api/tenants/{tenant}/jobs/{job}",
+    "summary": "Replace job schedule",
+    "description": "Replaces expression, timezone and recovery policy; resets trigger to CRON. Preserves fire history. Rejects pending fixed-delay run.",
+    "status": "200",
+    "body": {
+      "cron": "30 9 * * MON-FRI",
+      "zone": "Asia/Kolkata",
+      "policy": "FIRE_ONCE",
+      "catchUpLimit": 5
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/jobs/{job}/pause",
+    "summary": "Pause schedule",
+    "description": "Stops recurring scheduling. Manual triggers remain possible; existing executions are not cancelled.",
+    "status": "204",
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/jobs/{job}/resume",
+    "summary": "Resume schedule",
+    "description": "Reactivates schedule; skips elapsed pause occurrences.",
+    "status": "204",
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/jobs/{job}/trigger",
+    "summary": "Trigger manually",
+    "description": "Creates an ad-hoc fire, execution and outbox entry without moving recurring next fire. Bypasses calendar; execution window still checked.",
+    "status": "202",
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/jobs/{job}/executions",
+    "summary": "List execution history",
+    "description": "Returns status, attempt count and result; no claim token.",
+    "status": "200",
+    "parameters": {
+      "limit": 100
+    },
+    "errors": [
+      "400",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/jobs/{job}/executions/{id}/attempts",
+    "summary": "List execution attempts",
+    "description": "Per-attempt status, start/end timestamps and result. Execution ID must belong to job.",
+    "status": "200",
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/executors",
+    "summary": "List executor heartbeats",
+    "description": "Returns executor ID, queue and last-seen epoch milliseconds.",
+    "status": "200",
+    "errors": [
+      "400",
+      "503"
+    ]
+  },
+  {
+    "tag": "Scheduling policies and forecast",
+    "method": "PUT",
+    "path": "/api/tenants/{tenant}/jobs/{job}/calendar",
+    "summary": "Assign one calendar",
+    "description": "Assign existing calendar and rule. Set id and rule null to clear.",
+    "status": "200",
+    "body": {
+      "id": "india-v1",
+      "rule": "BUSINESS_DAY"
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Scheduling policies and forecast",
+    "method": "PUT",
+    "path": "/api/tenants/{tenant}/jobs/{job}/calendars",
+    "summary": "Assign calendar composition",
+    "description": "AND/OR included calendars, exclusion holidays and rule. Null mode/rule and empty members clears composition.",
+    "status": "200",
+    "body": {
+      "mode": "AND",
+      "include": [
+        "india-v1",
+        "uk-v1"
+      ],
+      "exclude": [],
+      "rule": "BUSINESS_DAY"
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Scheduling policies and forecast",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/jobs/{job}/forecast",
+    "summary": "Forecast one job",
+    "description": "Read-only future occurrences. from defaults to DB now; end must be future; range <=366 days; limit 1–10000.",
+    "status": "200",
+    "parameters": {
+      "from": "2027-01-01T00:00:00Z",
+      "to": "2027-01-08T00:00:00Z",
+      "limit": 100
+    },
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Scheduling policies and forecast",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/forecast",
+    "summary": "Forecast tenant jobs",
+    "description": "Forecast up to 1000 jobs; ordered by scheduled time with counts and notes.",
+    "status": "200",
+    "parameters": {
+      "from": "2027-01-01T00:00:00Z",
+      "to": "2027-01-08T00:00:00Z",
+      "limit": 100
+    },
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Scheduling policies and forecast",
+    "method": "PUT",
+    "path": "/api/tenants/{tenant}/jobs/{job}/window",
+    "summary": "Set execution window",
+    "description": "Local job timezone; start inclusive/end exclusive; overnight supported; null/null clears. Outside-window execution is skipped at claim.",
+    "status": "200",
+    "body": {
+      "start": "08:00",
+      "end": "18:00"
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Scheduling policies and forecast",
+    "method": "PUT",
+    "path": "/api/tenants/{tenant}/jobs/{job}/overlap",
+    "summary": "Set job overlap policy",
+    "description": "ALLOW, WAIT or SKIP. ALLOW with concurrency 0 is unlimited. WAIT/SKIP coordinate leases for this job only.",
+    "status": "200",
+    "body": {
+      "policy": "WAIT",
+      "concurrency": 1
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Scheduling policies and forecast",
+    "method": "PUT",
+    "path": "/api/tenants/{tenant}/jobs/{job}/trigger-type",
+    "summary": "Set trigger type",
+    "description": "Replaces single trigger: CRON, ONCE, FIXED_RATE, FIXED_DELAY. UTC start; intervalMs 1000–31536000000 for rate/delay. ONCE uses 0; CRON null start and 0 interval.",
+    "status": "200",
+    "body": {
+      "type": "FIXED_RATE",
+      "start": "2027-01-04T03:30:00Z",
+      "intervalMs": 3600000
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Scheduling policies and forecast",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/jobs/{job}/misfires",
+    "summary": "List misfire audit",
+    "description": "Lists bounded recovery audit ranges and fire references; calendar-filtered dates are not misfires.",
+    "status": "200",
+    "parameters": {
+      "limit": 100
+    },
+    "errors": [
+      "400",
+      "503"
+    ]
+  },
+  {
+    "tag": "Scheduling policies and forecast",
+    "method": "PUT",
+    "path": "/api/tenants/{tenant}/jobs/{job}/recovery",
+    "summary": "Set misfire recovery",
+    "description": "SKIP, FIRE_ONCE, CATCH_UP or HOLD; catchUpLimit 1–1000; maxLatenessMs 0 unlimited, up to 365 days.",
+    "status": "200",
+    "body": {
+      "policy": "HOLD",
+      "catchUpLimit": 5,
+      "maxLatenessMs": 86400000
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Scheduling policies and forecast",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/jobs/{job}/executions/{execution}/release",
+    "summary": "Release held execution",
+    "description": "Changes HELD execution to PENDING and outbox to READY. Requires actual held ID.",
+    "status": "204",
+    "errors": [
+      "400",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Scheduling policies and forecast",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/jobs/{job}/executions/{execution}/drop",
+    "summary": "Drop held execution",
+    "description": "Changes HELD execution to SKIPPED and outbox to CANCELLED; audit retained.",
+    "status": "204",
+    "errors": [
+      "400",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/calendars",
+    "summary": "Create simple calendar",
+    "description": "Creates immutable calendar; weekdays, holidays, working overrides.",
+    "status": "201",
+    "body": {
+      "id": "india",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ],
+      "holidays": [
+        "2027-01-26"
+      ],
+      "workingOverrides": [],
+      "fiscalYearStartMonth": 4
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/calendars/{calendar}",
+    "summary": "Get calendar",
+    "description": "Returns stored calendar by exact revision or simple calendar key.",
+    "status": "200",
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/calendars/versions",
+    "summary": "Create versioned calendar",
+    "description": "Creates immutable revision, key id-vN. Effective dates bound coverage; existing assignments do not switch automatically.",
+    "status": "201",
+    "body": {
+      "id": "india",
+      "version": 1,
+      "name": "India 2027",
+      "effectiveFrom": "2027-01-01",
+      "effectiveTo": "2027-12-31",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ],
+      "fiscalYearStartMonth": 4,
+      "exceptions": [
+        {
+          "date": "2027-01-26",
+          "type": "NON_WORKING",
+          "description": "Republic Day"
+        }
+      ]
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/calendars",
+    "summary": "List calendars",
+    "description": "Returns all tenant calendar revisions.",
+    "status": "200",
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/calendars/template.xlsx",
+    "summary": "Download Excel calendar template",
+    "description": "Download two-sheet template with tenant prefilled.",
+    "status": "200",
+    "download": {
+      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "file": "calendar-template.xlsx"
+    },
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/calendars/import/xlsx",
+    "summary": "Import Excel calendar",
+    "description": "Multipart file part with completed workbook. Tenant must match; literal cells only; max 2 MiB.",
+    "status": "201",
+    "multipart": {
+      "file": "calendar.xlsx"
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/calendars/import/csv",
+    "summary": "Import CSV calendar exceptions",
+    "description": "Multipart definition part is JSON CalendarInput with empty exceptions; file part is UTF-8 CSV with Date,Day Type,Description headers. Max 2 MiB.",
+    "status": "201",
+    "multipart": {
+      "definition": {
+        "id": "uk",
+        "version": 1,
+        "name": "UK 2027",
+        "effectiveFrom": "2027-01-01",
+        "effectiveTo": "2027-12-31",
+        "workingDays": [
+          "MONDAY",
+          "TUESDAY",
+          "WEDNESDAY",
+          "THURSDAY",
+          "FRIDAY"
+        ],
+        "fiscalYearStartMonth": 4,
+        "exceptions": []
+      },
+      "file": "calendar.csv"
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/calendars/{calendar}/xlsx",
+    "summary": "Export Excel calendar",
+    "description": "Downloads full calendar in two-sheet workbook.",
+    "status": "200",
+    "download": {
+      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "file": "india-v1.xlsx"
+    },
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/calendars/{calendar}/csv",
+    "summary": "Export CSV exceptions",
+    "description": "Downloads exception dates and descriptions; definition metadata not included.",
+    "status": "200",
+    "download": {
+      "type": "text/csv",
+      "file": "india-v1.csv"
+    },
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/calendars/{calendar}/preview",
+    "summary": "Preview calendar year",
+    "description": "Returns each date, coverage, business-day status and exception type.",
+    "status": "200",
+    "parameters": {
+      "year": 2027
+    },
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/calendars/{calendar}/impact",
+    "summary": "Preview revision impact",
+    "description": "Read-only potential next-fire changes for assigned jobs when replacing calendar with candidate revision of same logical calendar.",
+    "status": "200",
+    "parameters": {
+      "candidate": "india-v2"
+    },
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Business calendars",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/calendars/expiry",
+    "summary": "List expiring calendars",
+    "description": "Returns validity ends on or before cutoff, including expired calendars; withinDays 0–366.",
+    "status": "200",
+    "parameters": {
+      "withinDays": 30
+    },
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Executor callbacks",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/executions/{id}/claim",
+    "summary": "Claim execution",
+    "description": "Acquire fenced lease. CLAIMED permits execution; BUSY requeue; TERMINAL ack duplicate; REJECTED wrong group. Reuse same token on uncertain retry. Lease 3–3600 seconds.",
+    "status": "200",
+    "body": {
+      "groupId": "linux",
+      "token": "12345678-1234-4abc-8abc-1234567890ab",
+      "leaseSeconds": 60
+    },
+    "security": true,
+    "errors": [
+      "400",
+      "401",
+      "404"
+    ]
+  },
+  {
+    "tag": "Executor callbacks",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/executions/{id}/renew",
+    "summary": "Renew execution lease",
+    "description": "Extend live lease with claim token. 409 means lost or expired claim.",
+    "status": "204",
+    "body": {
+      "token": "12345678-1234-4abc-8abc-1234567890ab",
+      "leaseSeconds": 60
+    },
+    "security": true,
+    "errors": [
+      "400",
+      "401",
+      "404",
+      "409"
+    ]
+  },
+  {
+    "tag": "Executor callbacks",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/executions/{id}/complete",
+    "summary": "Report execution outcome",
+    "description": "SUCCEEDED, FAILED or RETRY. Matching token and attempt required. Identical completion idempotent. RETRY returns PENDING; tenant must requeue. 409 stale/conflicting outcome.",
+    "status": "204",
+    "body": {
+      "token": "12345678-1234-4abc-8abc-1234567890ab",
+      "attempt": 1,
+      "outcome": "SUCCEEDED",
+      "result": "done"
+    },
+    "security": true,
+    "errors": [
+      "400",
+      "401",
+      "404",
+      "409"
+    ]
+  },
+  {
+    "tag": "Executor callbacks",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/executions/heartbeat",
+    "summary": "Register executor heartbeat",
+    "description": "Record worker liveness for existing tenant/group. Worker IDs should be unique across platform.",
+    "status": "204",
+    "body": {
+      "workerId": "finance-worker-1",
+      "groupId": "linux"
+    },
+    "security": true,
+    "errors": [
+      "400",
+      "401",
+      "404"
+    ]
+  }
+]

@@ -1,0 +1,139 @@
+-- Kalachakra Dispatch fresh installation schema — oracle
+-- Run once against an empty dedicated schema. No migration or data updates.
+
+CREATE TABLE schedules (
+  id VARCHAR2(128) PRIMARY KEY,
+  cron VARCHAR2(256) NOT NULL,
+  zone_id VARCHAR2(128) NOT NULL,
+  policy VARCHAR2(16) NOT NULL,
+  catch_up_limit NUMBER(10) NOT NULL,
+  paused NUMBER(10) NOT NULL,
+  next_fire NUMBER(19) NOT NULL,
+  version NUMBER(19) NOT NULL,
+  calendar_id VARCHAR2(128),
+  calendar_rule VARCHAR2(32),
+  settings VARCHAR2(512),
+  calendar_set_version NUMBER(19)
+);
+CREATE INDEX schedules_due ON schedules(paused,next_fire);
+CREATE TABLE fires (
+  id VARCHAR2(64) PRIMARY KEY,
+  schedule_id VARCHAR2(128) NOT NULL REFERENCES schedules(id),
+  scheduled_at NUMBER(19) NOT NULL,
+  recorded_at NUMBER(19) NOT NULL,
+  kind VARCHAR2(16) NOT NULL
+);
+CREATE INDEX fires_schedule ON fires(schedule_id,scheduled_at);
+CREATE TABLE tenants (
+  id VARCHAR2(63) PRIMARY KEY
+);
+CREATE TABLE execution_groups (
+  tenant_id VARCHAR2(63) NOT NULL,
+  group_id VARCHAR2(63) NOT NULL,
+  queue_name VARCHAR2(150) NOT NULL UNIQUE,
+  PRIMARY KEY(tenant_id,group_id),
+  FOREIGN KEY(tenant_id) REFERENCES tenants(id)
+);
+CREATE TABLE jobs (
+  schedule_id VARCHAR2(128) PRIMARY KEY,
+  tenant_id VARCHAR2(63) NOT NULL,
+  job_id VARCHAR2(63) NOT NULL,
+  group_id VARCHAR2(63) NOT NULL,
+  handler VARCHAR2(80) NOT NULL,
+  payload VARCHAR2(2000) NOT NULL,
+  max_attempts NUMBER(10) NOT NULL,
+  UNIQUE(tenant_id,job_id),
+  FOREIGN KEY(schedule_id) REFERENCES schedules(id),
+  FOREIGN KEY(tenant_id,group_id) REFERENCES execution_groups(tenant_id,group_id)
+);
+CREATE TABLE executions (
+  id VARCHAR2(64) PRIMARY KEY,
+  schedule_id VARCHAR2(128) NOT NULL,
+  queue_name VARCHAR2(150) NOT NULL,
+  handler VARCHAR2(80) NOT NULL,
+  payload VARCHAR2(2000) NOT NULL,
+  max_attempts NUMBER(10) NOT NULL,
+  status VARCHAR2(20) NOT NULL,
+  attempts NUMBER(10) NOT NULL,
+  claim_token VARCHAR2(64),
+  lease_until NUMBER(19) NOT NULL,
+  result VARCHAR2(2000),
+  updated_at NUMBER(19) NOT NULL,
+  FOREIGN KEY(id) REFERENCES fires(id)
+);
+CREATE INDEX executions_schedule ON executions(schedule_id,updated_at);
+CREATE TABLE event_outbox (
+  id VARCHAR2(64) PRIMARY KEY,
+  queue_name VARCHAR2(150) NOT NULL,
+  state VARCHAR2(16) NOT NULL,
+  claim_token VARCHAR2(64),
+  available_at NUMBER(19) NOT NULL,
+  lease_until NUMBER(19) NOT NULL,
+  attempts NUMBER(10) NOT NULL,
+  FOREIGN KEY(id) REFERENCES executions(id)
+);
+CREATE INDEX outbox_due ON event_outbox(state,available_at,lease_until);
+CREATE TABLE executors (
+  id VARCHAR2(64) PRIMARY KEY,
+  queue_name VARCHAR2(150) NOT NULL,
+  last_seen NUMBER(19) NOT NULL
+);
+
+CREATE TABLE business_calendars (
+  id VARCHAR2(128) PRIMARY KEY,
+  fiscal_start NUMBER(10) NOT NULL,
+  weekday_mask NUMBER(10) NOT NULL,
+  logical_id VARCHAR2(128),
+  revision_no NUMBER(10) DEFAULT 1 NOT NULL,
+  display_name VARCHAR2(160),
+  valid_from VARCHAR2(10),
+  valid_to VARCHAR2(10)
+);
+CREATE TABLE calendar_dates (
+  calendar_id VARCHAR2(128) NOT NULL,
+  date_text VARCHAR2(10) NOT NULL,
+  is_workday NUMBER(10) NOT NULL,
+  description VARCHAR2(500),
+  PRIMARY KEY(calendar_id,date_text),
+  FOREIGN KEY(calendar_id) REFERENCES business_calendars(id)
+);
+
+CREATE TABLE misfire_audit (
+  id VARCHAR2(64) PRIMARY KEY,
+  schedule_id VARCHAR2(128) NOT NULL,
+  from_time NUMBER(19) NOT NULL,
+  through_time NUMBER(19) NOT NULL,
+  observed_at NUMBER(19) NOT NULL,
+  action VARCHAR2(32) NOT NULL,
+  fire_id VARCHAR2(64),
+  FOREIGN KEY(schedule_id) REFERENCES schedules(id)
+);
+CREATE INDEX misfire_audit_schedule ON misfire_audit(schedule_id,observed_at);
+
+CREATE UNIQUE INDEX calendar_revision_uk ON business_calendars(logical_id,revision_no);
+CREATE INDEX schedule_calendar_ix ON schedules(calendar_id);
+CREATE TABLE schedule_calendar_members (
+  schedule_id VARCHAR2(128) NOT NULL,
+  set_version NUMBER(19) NOT NULL,
+  calendar_id VARCHAR2(128) NOT NULL,
+  member_type VARCHAR2(8) NOT NULL,
+  combine_mode VARCHAR2(3) NOT NULL,
+  PRIMARY KEY(schedule_id,set_version,calendar_id),
+  FOREIGN KEY(schedule_id) REFERENCES schedules(id),
+  FOREIGN KEY(calendar_id) REFERENCES business_calendars(id),
+  CHECK (member_type IN ('INCLUDE','EXCLUDE')),
+  CHECK (combine_mode IN ('AND','OR'))
+);
+CREATE INDEX calendar_member_ix ON schedule_calendar_members(calendar_id,schedule_id,set_version);
+
+CREATE TABLE execution_attempts (
+  execution_id VARCHAR2(64) NOT NULL,
+  attempt_no NUMBER(10) NOT NULL,
+  claim_token VARCHAR2(64) NOT NULL UNIQUE,
+  status VARCHAR2(20) NOT NULL,
+  started_at NUMBER(19) NOT NULL,
+  finished_at NUMBER(19),
+  result VARCHAR2(2000),
+  PRIMARY KEY(execution_id,attempt_no),
+  FOREIGN KEY(execution_id) REFERENCES executions(id)
+);

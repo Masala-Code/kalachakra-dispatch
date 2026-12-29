@@ -1,0 +1,327 @@
+# Kalachakra Dispatch — architecture and key module design (v0.22.0)
+
+## 1. Purpose and scope
+
+A database-backed scheduler for UNIX five-field cron and simple non-cron triggers.
+The platform determines **when** a job should fire; tenant executors determine
+**how** to execute it. The scheduler does not host arbitrary tenant business code,
+DAGs or workflows. One job maps to exactly one schedule. A schedule can reference
+multiple immutable business-calendar revisions.
+
+Core responsibilities: validation, next-fire calculation, persistent job and
+schedule, concurrent acquisition, misfire recovery, pause/resume/adhoc execution,
+outbox publishing, timezone/DST correctness, audit and optional overlap controls.
+
+## 2. High-level architecture (logical)
+
+```mermaid
+flowchart LR
+  U[Operator or tenant management client] --> API[Management and Calendar REST APIs]
+  API --> DB[(Shared Oracle / PostgreSQL / H2)]
+  S1[Scheduler instance A] --> DB
+  S2[Scheduler instance B] --> DB
+  DB --> P[Outbox publisher instances]
+  P --> Q1[Finance linux queue]
+  P --> Q2[Payments batch queue]
+  Q1 --> W1[Finance executor JVMs]
+  Q2 --> W2[Payments executor JVMs]
+  W1 --> X[Execution callback API]
+  W2 --> X
+  X --> DB
+```
+
+- REST application, scheduler and publisher are configurable roles of one
+  executable server JAR. Each role can run on separate VMs; API-only sets both
+  runtime flags false.
+- All server nodes sharing one scheduler database see the same schedules and
+  execution ledger. No separate coordinator, election service or cluster-wide lock.
+- A tenant/group routes to `kalachakra.<tenant>.<group>`; queues contain execution
+  IDs, not command scripts or DB credentials. Different groups may reside on
+  different machines. Actual broker capacity needs measurement.
+- The optional reference executor uses RabbitMQ plus authenticated HTTP. A custom
+  tenant executor can implement the same protocol in another language.
+- Swagger/OpenAPI lives on the application API boundary; it has no role in firing.
+
+## 3. Maven modules and dependencies
+
+```mermaid
+flowchart TD
+  App[scheduler-app] --> Runtime[scheduler-runtime]
+  App --> Store[scheduler-persistence]
+  App --> Core[scheduler-core]
+  App --> Transport[dispatch-transport]
+  Runtime --> Store
+  Runtime --> Core
+  Runtime --> Transport
+  Store --> Core
+  Store --> SpringJDBC[Spring JDBC / TX]
+  Executor[tenant-executor] --> Transport
+```
+
+Production dependencies are shown; test-only dependencies omitted.
+
+| Module | Principal types | Responsibility |
+|---|---|---|
+| scheduler-core | Schedule, Fire, MisfireAudit, ScheduleSettings, CalendarInput, BusinessCalendar, SingleBusinessCalendar, CompositeBusinessCalendar, CalendarComposition, CronEngine, Scheduler, ScheduleRepository | Pure-Java domain, calculation, policy and repository contract; no Spring, RabbitMQ, POI or JDBC store |
+| scheduler-persistence | JdbcStore, PlatformStore | Spring JDBC, SQL, database clock, CAS, transactions, route metadata, execution attempts, outbox and schema |
+| scheduler-runtime | SchedulerCycle, OutboxPublisher | One scheduling/publishing pass independent of Spring lifecycle |
+| scheduler-app | PlatformApplication, PlatformConfiguration, ManagementApi, CalendarApi, ExecutionApi, CalendarFiles, SchedulerLifecycle, OutboxPublisherLifecycle, RuntimeTask, SchedulerMetrics, OpenApiConfiguration | Configuration and startup, REST, file import/export, periodic threads, metrics and Swagger |
+| dispatch-transport | Broker, RabbitBroker, ExecutionGateway | Spring AMQP adapter, durable per-group topology, cached channels, confirmed publication, push listeners and tenant callback contract |
+| tenant-executor | ExecutorRuntime, Worker, HttpExecutionGateway, JobHandler, CommandJobHandler | Independent worker lifecycle, local execution, claim and renewal, acknowledgment and retry |
+
+The core engine depends on ScheduleRepository, not JdbcStore. It declares no checked SQL exceptions and imports no Spring or JDBC classes.
+PlatformStore delegates schedule persistence to JdbcStore and registers the
+fire hook in the same Spring-managed JDBC transaction; no runtime/persistence
+dependency cycle.
+
+### Persistence implementation
+
+PlatformStore and JdbcStore share the same JdbcTemplate and TransactionTemplate
+backed by JdbcTransactionManager for the shared DataSource. Both use Spring JDBC
+directly, with no generic wrapper. Each class has a NamedParameterJdbcTemplate
+for complex writes. The templates bind parameters, close resources and
+participate in the same thread-bound transaction. TransactionTemplate defines
+explicit atomic groups without AOP or a Spring application context.
+The two domain-specific hooks retain atomic schedule/job and schedule/fire/outbox
+writes. Spring's unchecked database exceptions propagate naturally and roll back
+transactions; the management and calendar controllers map integrity violations
+to HTTP 409 and other database/transaction failures to 503. No SQL exception is
+declared at the core repository boundary.
+
+Simple statements use positional parameters; multi-column inserts and CAS
+updates use named parameters. Per-query limits use a statement callback, not
+mutable template-wide configuration. Calendar member hydration reads the
+immutable calendar snapshot version after closing the parent result set;
+this avoids holding two connections per read. H2 initialization uses Spring's
+ResourceDatabasePopulator; production databases still use manual SQL installation.
+
+No JPA entities, Hibernate sessions, or ORM lifecycle are present. The core and
+tenant-executor do not depend on Spring JDBC. The runtime depends on the
+persistence module, but its source does not use Spring APIs.
+
+| Transaction | Atomic operations |
+|---|---|
+| create calendar | Calendar header + all date rows |
+| create job | Schedule + calendar snapshot (if any) + route metadata |
+| schedule change | Version CAS, calendar snapshot, fires, executions, outbox, misfire audit |
+| claim outbox | Lease/token CAS + read claimed event |
+| claim execution | Schedule and execution row locks, lease validation, attempt creation |
+| complete execution | Execution state + attempt state, with fenced claim token |
+| resolve held fire | Execution state + outbox state + audit |
+
+
+## 4. Data model and transaction boundaries
+
+```mermaid
+erDiagram
+  TENANTS ||--o{ EXECUTION_GROUPS : owns
+  TENANTS ||--o{ JOBS : owns
+  EXECUTION_GROUPS ||--o{ JOBS : routes
+  SCHEDULES ||--|| JOBS : defines
+  SCHEDULES ||--o{ FIRES : generates
+  SCHEDULES ||--o{ MISFIRE_AUDIT : records
+  SCHEDULES ||--o{ SCHEDULE_CALENDAR_MEMBERS : references
+  BUSINESS_CALENDARS ||--o{ SCHEDULE_CALENDAR_MEMBERS : included_or_excluded
+  BUSINESS_CALENDARS ||--o{ CALENDAR_DATES : exceptions
+  FIRES ||--o| EXECUTIONS : execution_id
+  EXECUTIONS ||--o{ EXECUTION_ATTEMPTS : attempts
+  EXECUTIONS ||--o| EVENT_OUTBOX : publishes
+  EXECUTORS }o..|| EXECUTION_GROUPS : logical_queue
+```
+
+The legacy single-calendar reference is stored in schedules.calendar_id. An
+execution uses the same ID as its fire and outbox row. EXECUTORS relates by
+queue name, not FK. The platform creates the job/schedule pair and fire/execution/
+outbox trio transactionally; the schema itself also supports standalone core
+schedule tests without job metadata. See the [schema scripts](../scheduler-persistence/src/main/resources/db)
+for the exact 13-table physical definitions.
+
+| Transaction | Changes |
+|---|---|
+| Job registration | Insert SCHEDULES and JOBS together |
+| Firing | CAS SCHEDULES version, insert FIRES, EXECUTIONS, EVENT_OUTBOX and MISFIRE_AUDIT where applicable |
+| Calendar reassignment | CAS schedule version and insert/update versioned membership |
+| Publisher claim | Conditional update EVENT_OUTBOX READY or expired SENDING to SENDING with token and lease |
+| Execution claim | Lock schedule and execution rows, enforce window/overlap, insert EXECUTION_ATTEMPTS and update EXECUTIONS |
+| Execution completion | Verify token and attempt, update EXECUTIONS and EXECUTION_ATTEMPTS in one transaction |
+| Held recovery | Release/drop execution and outbox with misfire audit in one transaction |
+
+New installations use complete create scripts, not a series of schema upgrades.
+Timestamps in ledger tables are epoch milliseconds; cron timezone is a named
+ZoneId; calendar dates are ISO local dates.
+
+## 5. Scheduling flow — active-active
+
+```mermaid
+sequenceDiagram
+  participant L as SchedulerLifecycle
+  participant C as SchedulerCycle
+  participant S as Scheduler
+  participant R as ScheduleRepository / JdbcStore
+  participant D as Database
+  L->>C: tick(batch)
+  C->>R: recover fixed-delay terminal executions via PlatformStore
+  C->>S: tick(batch)
+  S->>R: database now and due schedules
+  R->>D: query due rows ordered by next fire
+  loop Each candidate
+    S->>S: evaluate cron/calendar/window/misfire and next fire
+    S->>R: change(before, after, fires, audit)
+    R->>D: conditional version update
+    alt Version matches
+      R->>D: insert fire, execution, outbox and audit
+      R->>D: commit
+    else Another node advanced version
+      R->>D: rollback / no fire
+    end
+  end
+  S-->>C: committed fire count
+```
+
+SchedulerLifecycle starts RuntimeTask, a single scheduled thread with fixed delay
+between invocations; it records successful cycles and counts. SchedulerCycle
+reconciles fixed-delay completion first, then calls Scheduler.tick. The scheduler
+uses database time, bounded due selection and a schedule version compare-and-set
+(CAS). Concurrent instances may read the same row; only the successful version
+update can commit the corresponding occurrence. A failed transaction rolls back
+both schedule advancement and outbox creation. This prevents scheduler-created
+duplicate occurrences for one version, not exactly-once tenant side effects.
+
+### Scheduling policy design
+
+- CronEngine uses five-field UNIX cron validation and predicts the next eligible
+  local timestamp. Named timezone rules skip DST gaps and select the earlier
+  offset on ambiguous local time. The scheduled instant is recorded in UTC.
+- ScheduleSettings represents execution window, overlap, trigger, timing anchor
+  and maximum lateness. The persisted settings field is encoded by that class.
+- CRON, ONCE, FIXED_RATE, FIXED_DELAY replace the same single trigger.
+  Fixed delay waits for terminal scheduled execution, then schedules from
+  terminal timestamp plus interval; the recovery pass repairs after restart.
+- SKIP advances past missed opportunities; FIRE_ONCE coalesces; CATCH_UP
+  creates a bounded set; HOLD creates held executions and outbox rows that
+  require explicit release or drop. The grace threshold distinguishes ordinary
+  latency from misfire. MISFIRE_AUDIT records ranges, not necessarily one row
+  for every omitted occurrence.
+- Pause prevents future recurring acquisition, not execution of prior fires;
+  resume skips elapsed pause time; ad-hoc trigger leaves recurring next fire.
+- Execution window filters recurring candidates and checks the current time
+  again at executor claim. Optional overlap is job-local lease admission.
+  A lease does not itself terminate an old process.
+
+## 6. Calendar and forecasting design
+
+BusinessCalendar is the interface; SingleBusinessCalendar defines weekday and
+date exceptions; CompositeBusinessCalendar combines included members via AND
+or OR with exclusions as holiday vetoes. CalendarComposition stores IDs and
+mode. CalendarInput is a domain-level JSON/import definition. CalendarFiles is
+application infrastructure using POI and Commons CSV, not core logic.
+
+Each revision is immutable; the assignment points to a specific revision.
+Legacy simple calendars and versioned calendars coexist. Creating a revision
+does not mutate jobs. The impact endpoint previews next-fire changes; assign
+the new revision explicitly. Calendar rules include business day,
+first/last business day, last fiscal-quarter day and preceding/following
+business-day adjustment. Use the job timezone to interpret local dates.
+
+Forecast is read-only: it resolves the same calendars and rules, iterates
+eligible future times, and merges results by instant across jobs. It does not
+write schedules, fires or a forecast table. Paused, consumed one-time and
+waiting fixed-delay jobs have explicit notes; fixed-delay future runs beyond
+the currently knowable occurrence cannot be predicted. Limit and horizon
+bounds prevent expensive unbounded requests.
+
+## 7. Dispatch and execution lifecycle
+
+```mermaid
+sequenceDiagram
+  participant P as OutboxPublisher
+  participant D as Database
+  participant Q as RabbitMQ queue
+  participant W as Tenant worker
+  participant A as ExecutionApi
+  P->>D: claim eligible outbox token and lease
+  P->>Q: publish execution ID with confirmation
+  Q-->>P: confirmation
+  P->>D: token-fenced mark SENT
+  Q->>W: delivery
+  W->>A: claim(group, random token, lease)
+  A->>D: claim + attempt insert
+  A-->>W: CLAIMED + handler/payload/attempt
+  W->>W: invoke locally configured JobHandler
+  W->>A: renew lease while running
+  W->>A: complete(token, attempt, outcome, result)
+  A->>D: commit execution and attempt
+  A-->>W: 204
+  alt RETRY
+    W->>Q: publish same ID to retry queue, await confirm, ack original
+  else FAILED
+    W->>Q: publish same ID to DLQ, await confirm, ack original
+  else SUCCEEDED
+    W->>Q: acknowledge
+  end
+```
+
+OutboxPublisherLifecycle opens RabbitBroker, schedules OutboxPublisher.tick and
+closes resources at shutdown. Publisher claims READY rows (or expired SENDING)
+with a lease and token; on failure it applies bounded backoff and returns them
+to READY. Broker confirmations precede marking SENT. Crash between confirmation
+and commit can cause duplicate delivery.
+
+Worker receives one ID, claims it through authenticated API, renews its lease,
+runs the registered local handler and reports a fenced outcome. TERMINAL messages
+never rerun handlers; SUCCEEDED/SKIPPED are acknowledged and FAILED goes to DLQ.
+BUSY messages are transferred to the delayed retry queue; REJECTED messages go to DLQ.
+Spring AMQP uses a long-lived manual-ack listener with prefetch 1 per slot. Completion for an already-recorded identical
+attempt is idempotent. Lost lease or conflicting completion prevents a stale
+worker recording success. Tenant handlers must use execution IDs for idempotency.
+
+| Execution state | Meaning |
+|---|---|
+| HELD | Recovery occurrence awaiting operator decision |
+| PENDING | Eligible for tenant claim |
+| RUNNING | An executor holds a live claim; may expire |
+| SUCCEEDED / FAILED / SKIPPED | Terminal result; no further attempts |
+
+| Outbox state | Meaning |
+|---|---|
+| HELD | Not publishable |
+| READY | Available or waiting for retry time |
+| SENDING | Publisher lease acquired |
+| SENT | Confirmed broker publication recorded |
+| CANCELLED | Held occurrence dropped |
+
+Tenant RETRY completes the current attempt, releases the claim to PENDING and
+keeps the same execution ID; tenant chooses timing. The reference executor
+confirms publication to the group's durable retry queue, acknowledges the
+original delivery and frees the slot. Queue TTL and a dead-letter exchange
+return the ID to the execution queue. The scheduler does not create another
+occurrence. The [broker guide](BROKER.md) describes topology and reliability.
+
+## 8. HA, scaling and operational failure modes
+
+| Scenario | Behavior |
+|---|---|
+| One scheduler process stops | Surviving DB-connected nodes continue; CAS prevents competing version commits |
+| All schedulers down | On restart, misfire grace and configured recovery policy decide missed occurrences |
+| Database unavailable | Scheduler/publisher cannot safely advance; retry polling when DB returns |
+| Broker unavailable | Outbox retains work and retries publishing |
+| Publisher dies after broker confirm | Expired lease causes redelivery; same ID permits deduplication |
+| Tenant executor stops | Broker redelivers unacknowledged work; claim lease expires; attempt audit records outcome uncertainty |
+| Callback lost | Retry identical token/attempt request; terminal result is fenced and idempotent |
+
+Scale scheduler nodes and publisher nodes independently against shared DB;
+scale tenant workers by queue and local slots. Active-active uses the database,
+not distributed computing infrastructure. For production use HA database and
+broker infrastructure with appropriate backups, TLS, authentication and tenant
+ACLs. Active/passive is also possible by disabling the runtime roles on standby.
+No central job priority or execution-group concurrency. Per-job overlap is optional.
+
+Monitor outbox backlog, last scheduler success, publisher failures, calendar expiry
+and executor heartbeats. The 1000-logical-queue simulation is not a broker load
+certification. Local single-node RabbitMQ tests and executable smoke passed; live Oracle/PostgreSQL, broker cluster failover and production sizing remain unverified.
+Management REST and Swagger must be restricted to authorized operators; tenant
+bearer tokens protect callback endpoints, not management endpoints.
+
+## Observability
+
+All modules use the SLF4J facade; the deployable server and reference executor use Logback. Logs are correlated with execution IDs, schedule IDs, queues and attempts, not credentials or payloads. See [Logging architecture and operator guide](LOGGING.md). Database audit remains authoritative.

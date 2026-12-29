@@ -1,0 +1,3377 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Kalachakra Dispatch API",
+    "description": "UNIX cron scheduling, business calendars, forecasting and tenant execution callbacks. Management routes require deployment-level access control. Executor callbacks require a tenant bearer secret.",
+    "version": "0.22.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Default local Kalachakra server"
+    }
+  ],
+  "paths": {
+    "/api/tenants/{tenant}/jobs/{job}": {
+      "get": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "Get job schedule",
+        "description": "Returns schedule, next fire, calendar and settings.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "Replace job schedule",
+        "description": "Replaces expression, timezone and recovery policy; resets trigger to CRON. Preserves fire history. Rejects pending fixed-delay run.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleRequest"
+              },
+              "example": {
+                "cron": "30 9 * * MON-FRI",
+                "zone": "Asia/Kolkata",
+                "policy": "FIRE_ONCE",
+                "catchUpLimit": 5
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/window": {
+      "put": {
+        "tags": [
+          "Scheduling policies and forecast"
+        ],
+        "summary": "Set execution window",
+        "description": "Local job timezone; start inclusive/end exclusive; overnight supported; null/null clears. Outside-window execution is skipped at claim.",
+        "operationId": "window",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WindowRequest"
+              },
+              "example": {
+                "start": "08:00",
+                "end": "18:00"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/trigger-type": {
+      "put": {
+        "tags": [
+          "Scheduling policies and forecast"
+        ],
+        "summary": "Set trigger type",
+        "description": "Replaces single trigger: CRON, ONCE, FIXED_RATE, FIXED_DELAY. UTC start; intervalMs 1000\u201331536000000 for rate/delay. ONCE uses 0; CRON null start and 0 interval.",
+        "operationId": "triggerType",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriggerRequest"
+              },
+              "example": {
+                "type": "FIXED_RATE",
+                "start": "2027-01-04T03:30:00Z",
+                "intervalMs": 3600000
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/recovery": {
+      "put": {
+        "tags": [
+          "Scheduling policies and forecast"
+        ],
+        "summary": "Set misfire recovery",
+        "description": "SKIP, FIRE_ONCE, CATCH_UP or HOLD; catchUpLimit 1\u20131000; maxLatenessMs 0 unlimited, up to 365 days.",
+        "operationId": "recovery",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryRequest"
+              },
+              "example": {
+                "policy": "HOLD",
+                "catchUpLimit": 5,
+                "maxLatenessMs": 86400000
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/overlap": {
+      "put": {
+        "tags": [
+          "Scheduling policies and forecast"
+        ],
+        "summary": "Set job overlap policy",
+        "description": "ALLOW, WAIT or SKIP. ALLOW with concurrency 0 is unlimited. WAIT/SKIP coordinate leases for this job only.",
+        "operationId": "overlap",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverlapRequest"
+              },
+              "example": {
+                "policy": "WAIT",
+                "concurrency": 1
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/calendars": {
+      "put": {
+        "tags": [
+          "Scheduling policies and forecast"
+        ],
+        "summary": "Assign calendar composition",
+        "description": "AND/OR included calendars, exclusion holidays and rule. Null mode/rule and empty members clears composition.",
+        "operationId": "assignCalendars",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarSetRequest"
+              },
+              "example": {
+                "mode": "AND",
+                "include": [
+                  "india-v1",
+                  "uk-v1"
+                ],
+                "exclude": [],
+                "rule": "BUSINESS_DAY"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/calendar": {
+      "put": {
+        "tags": [
+          "Scheduling policies and forecast"
+        ],
+        "summary": "Assign one calendar",
+        "description": "Assign existing calendar and rule. Set id and rule null to clear.",
+        "operationId": "assign",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarAssignment"
+              },
+              "example": {
+                "id": "india-v1",
+                "rule": "BUSINESS_DAY"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants": {
+      "post": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "Create tenant",
+        "description": "Creates a tenant namespace. IDs: 1\u201363 letters, digits, underscore or hyphen.",
+        "operationId": "tenant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantRequest"
+              },
+              "example": {
+                "id": "finance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs": {
+      "get": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "List jobs",
+        "description": "Returns schedules for the tenant.",
+        "operationId": "jobs",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Schedule"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "Create job and schedule",
+        "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1\u201310; catchUpLimit 1\u20131000; startPaused optional.",
+        "operationId": "job",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRequest"
+              },
+              "example": {
+                "id": "report",
+                "groupId": "linux",
+                "handler": "echo",
+                "payload": "hello",
+                "maxAttempts": 3,
+                "cron": "0 9 * * MON-FRI",
+                "zone": "Asia/Kolkata",
+                "policy": "FIRE_ONCE",
+                "catchUpLimit": 5,
+                "startPaused": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/trigger": {
+      "post": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "Trigger manually",
+        "description": "Creates an ad-hoc fire, execution and outbox entry without moving recurring next fire. Bypasses calendar; execution window still checked.",
+        "operationId": "trigger",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fire"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/resume": {
+      "post": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "Resume schedule",
+        "description": "Reactivates schedule; skips elapsed pause occurrences.",
+        "operationId": "resume",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/pause": {
+      "post": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "Pause schedule",
+        "description": "Stops recurring scheduling. Manual triggers remain possible; existing executions are not cancelled.",
+        "operationId": "pause",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/executions/{execution}/release": {
+      "post": {
+        "tags": [
+          "Scheduling policies and forecast"
+        ],
+        "summary": "Release held execution",
+        "description": "Changes HELD execution to PENDING and outbox to READY. Requires actual held ID.",
+        "operationId": "release",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          },
+          {
+            "name": "execution",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "12345678-1234-4abc-8abc-1234567890ab"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/executions/{execution}/drop": {
+      "post": {
+        "tags": [
+          "Scheduling policies and forecast"
+        ],
+        "summary": "Drop held execution",
+        "description": "Changes HELD execution to SKIPPED and outbox to CANCELLED; audit retained.",
+        "operationId": "drop",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          },
+          {
+            "name": "execution",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "12345678-1234-4abc-8abc-1234567890ab"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/groups": {
+      "get": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "List execution groups",
+        "description": "List routing groups and queue names.",
+        "operationId": "groups",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Group"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "Create execution group",
+        "description": "Creates tenant/group queue routing metadata; no central concurrency limit.",
+        "operationId": "group",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupRequest"
+              },
+              "example": {
+                "id": "linux"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Group"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/executions/{id}/renew": {
+      "post": {
+        "tags": [
+          "Executor callbacks"
+        ],
+        "summary": "Renew execution lease",
+        "description": "Extend live lease with claim token. 409 means lost or expired claim.",
+        "operationId": "renew",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "12345678-1234-4abc-8abc-1234567890ab"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenewRequest"
+              },
+              "example": {
+                "token": "12345678-1234-4abc-8abc-1234567890ab",
+                "leaseSeconds": 60
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Missing or incorrect tenant bearer token"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Stale claim or conflicting outcome"
+          }
+        },
+        "security": [
+          {
+            "tenantBearer": []
+          }
+        ]
+      }
+    },
+    "/api/tenants/{tenant}/executions/{id}/complete": {
+      "post": {
+        "tags": [
+          "Executor callbacks"
+        ],
+        "summary": "Report execution outcome",
+        "description": "SUCCEEDED, FAILED or RETRY. Matching token and attempt required. Identical completion idempotent. RETRY returns PENDING; tenant must requeue. 409 stale/conflicting outcome.",
+        "operationId": "complete",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "12345678-1234-4abc-8abc-1234567890ab"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompletionRequest"
+              },
+              "example": {
+                "token": "12345678-1234-4abc-8abc-1234567890ab",
+                "attempt": 1,
+                "outcome": "SUCCEEDED",
+                "result": "done"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Missing or incorrect tenant bearer token"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Stale claim or conflicting outcome"
+          }
+        },
+        "security": [
+          {
+            "tenantBearer": []
+          }
+        ]
+      }
+    },
+    "/api/tenants/{tenant}/executions/{id}/claim": {
+      "post": {
+        "tags": [
+          "Executor callbacks"
+        ],
+        "summary": "Claim execution",
+        "description": "Acquire fenced lease. CLAIMED permits execution; BUSY requeue; TERMINAL ack duplicate; REJECTED wrong group. Reuse same token on uncertain retry. Lease 3\u20133600 seconds.",
+        "operationId": "claim",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "12345678-1234-4abc-8abc-1234567890ab"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimRequest"
+              },
+              "example": {
+                "groupId": "linux",
+                "token": "12345678-1234-4abc-8abc-1234567890ab",
+                "leaseSeconds": 60
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Claim"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Missing or incorrect tenant bearer token"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          }
+        },
+        "security": [
+          {
+            "tenantBearer": []
+          }
+        ]
+      }
+    },
+    "/api/tenants/{tenant}/executions/heartbeat": {
+      "post": {
+        "tags": [
+          "Executor callbacks"
+        ],
+        "summary": "Register executor heartbeat",
+        "description": "Record worker liveness for existing tenant/group. Worker IDs should be unique across platform.",
+        "operationId": "heartbeat",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeartbeatRequest"
+              },
+              "example": {
+                "workerId": "finance-worker-1",
+                "groupId": "linux"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Missing or incorrect tenant bearer token"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          }
+        },
+        "security": [
+          {
+            "tenantBearer": []
+          }
+        ]
+      }
+    },
+    "/api/tenants/{tenant}/calendars": {
+      "get": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "List calendars",
+        "description": "Returns all tenant calendar revisions.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RevisionView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "Create simple calendar",
+        "description": "Creates immutable calendar; weekdays, holidays, working overrides.",
+        "operationId": "calendar",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarRequest"
+              },
+              "example": {
+                "id": "india",
+                "workingDays": [
+                  "MONDAY",
+                  "TUESDAY",
+                  "WEDNESDAY",
+                  "THURSDAY",
+                  "FRIDAY"
+                ],
+                "holidays": [
+                  "2027-01-26"
+                ],
+                "workingOverrides": [],
+                "fiscalYearStartMonth": 4
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleBusinessCalendar"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/calendars/versions": {
+      "post": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "Create versioned calendar",
+        "description": "Creates immutable revision, key id-vN. Effective dates bound coverage; existing assignments do not switch automatically.",
+        "operationId": "createVersion",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarInput"
+              },
+              "example": {
+                "id": "india",
+                "version": 1,
+                "name": "India 2027",
+                "effectiveFrom": "2027-01-01",
+                "effectiveTo": "2027-12-31",
+                "workingDays": [
+                  "MONDAY",
+                  "TUESDAY",
+                  "WEDNESDAY",
+                  "THURSDAY",
+                  "FRIDAY"
+                ],
+                "fiscalYearStartMonth": 4,
+                "exceptions": [
+                  {
+                    "date": "2027-01-26",
+                    "type": "NON_WORKING",
+                    "description": "Republic Day"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/calendars/import/xlsx": {
+      "post": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "Import Excel calendar",
+        "description": "Multipart file part with completed workbook. Tenant must match; literal cells only; max 2 MiB.",
+        "operationId": "importXlsx",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Calendar file; maximum 2 MiB"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/calendars/import/csv": {
+      "post": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "Import CSV calendar exceptions",
+        "description": "Multipart definition part is JSON CalendarInput with empty exceptions; file part is UTF-8 CSV with Date,Day Type,Description headers. Max 2 MiB.",
+        "operationId": "importCsv",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Calendar file; maximum 2 MiB"
+                  },
+                  "definition": {
+                    "type": "object",
+                    "$ref": "#/components/schemas/CalendarInput",
+                    "example": {
+                      "id": "uk",
+                      "version": 1,
+                      "name": "UK 2027",
+                      "effectiveFrom": "2027-01-01",
+                      "effectiveTo": "2027-12-31",
+                      "workingDays": [
+                        "MONDAY",
+                        "TUESDAY",
+                        "WEDNESDAY",
+                        "THURSDAY",
+                        "FRIDAY"
+                      ],
+                      "fiscalYearStartMonth": 4,
+                      "exceptions": []
+                    }
+                  }
+                },
+                "required": [
+                  "definition",
+                  "file"
+                ]
+              },
+              "encoding": {
+                "definition": {
+                  "contentType": "application/json"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/misfires": {
+      "get": {
+        "tags": [
+          "Scheduling policies and forecast"
+        ],
+        "summary": "List misfire audit",
+        "description": "Lists bounded recovery audit ranges and fire references; calendar-filtered dates are not misfires.",
+        "operationId": "misfires",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            },
+            "example": 100
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MisfireAudit"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/forecast": {
+      "get": {
+        "tags": [
+          "Scheduling policies and forecast"
+        ],
+        "summary": "Forecast one job",
+        "description": "Read-only future occurrences. from defaults to DB now; end must be future; range <=366 days; limit 1\u201310000.",
+        "operationId": "forecastJob",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2027-01-01T00:00:00Z"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2027-01-08T00:00:00Z"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1000
+            },
+            "example": 100
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Forecast"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/executions": {
+      "get": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "List execution history",
+        "description": "Returns status, attempt count and result; no claim token.",
+        "operationId": "executions",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            },
+            "example": 100
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExecutionView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/executions/{id}/attempts": {
+      "get": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "List execution attempts",
+        "description": "Per-attempt status, start/end timestamps and result. Execution ID must belong to job.",
+        "operationId": "attempts",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "12345678-1234-4abc-8abc-1234567890ab"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attempt"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/forecast": {
+      "get": {
+        "tags": [
+          "Scheduling policies and forecast"
+        ],
+        "summary": "Forecast tenant jobs",
+        "description": "Forecast up to 1000 jobs; ordered by scheduled time with counts and notes.",
+        "operationId": "forecastTenant",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2027-01-01T00:00:00Z"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2027-01-08T00:00:00Z"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1000
+            },
+            "example": 100
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Forecast"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/executors": {
+      "get": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "List executor heartbeats",
+        "description": "Returns executor ID, queue and last-seen epoch milliseconds.",
+        "operationId": "executors",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExecutorInfo"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/calendars/{calendar}": {
+      "get": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "Get calendar",
+        "description": "Returns stored calendar by exact revision or simple calendar key.",
+        "operationId": "calendar_1",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "calendar",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "india-v1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleBusinessCalendar"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/calendars/{calendar}/xlsx": {
+      "get": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "Export Excel calendar",
+        "description": "Downloads full calendar in two-sheet workbook.",
+        "operationId": "exportXlsx",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "calendar",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "india-v1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/calendars/{calendar}/preview": {
+      "get": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "Preview calendar year",
+        "description": "Returns each date, coverage, business-day status and exception type.",
+        "operationId": "preview",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "calendar",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "india-v1"
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "example": 2027
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PreviewDay"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/calendars/{calendar}/impact": {
+      "get": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "Preview revision impact",
+        "description": "Read-only potential next-fire changes for assigned jobs when replacing calendar with candidate revision of same logical calendar.",
+        "operationId": "impact",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "calendar",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "india-v1"
+          },
+          {
+            "name": "candidate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "india-v2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Impact"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/calendars/{calendar}/csv": {
+      "get": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "Export CSV exceptions",
+        "description": "Downloads exception dates and descriptions; definition metadata not included.",
+        "operationId": "exportCsv",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "calendar",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "india-v1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/calendars/template.xlsx": {
+      "get": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "Download Excel calendar template",
+        "description": "Download two-sheet template with tenant prefilled.",
+        "operationId": "template",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/calendars/expiry": {
+      "get": {
+        "tags": [
+          "Business calendars"
+        ],
+        "summary": "List expiring calendars",
+        "description": "Returns validity ends on or before cutoff, including expired calendars; withinDays 0\u2013366.",
+        "operationId": "expiry",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "withinDays",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            },
+            "example": 30
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Expiry"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ScheduleRequest": {
+        "type": "object",
+        "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "policy": {
+            "type": "string",
+            "enum": [
+              "SKIP",
+              "FIRE_ONCE",
+              "CATCH_UP",
+              "HOLD"
+            ]
+          },
+          "catchUpLimit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CalendarComposition": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "AND",
+              "OR"
+            ]
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "cron": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "policy": {
+            "type": "string",
+            "enum": [
+              "SKIP",
+              "FIRE_ONCE",
+              "CATCH_UP",
+              "HOLD"
+            ]
+          },
+          "catchUpLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "nextFire": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "calendarId": {
+            "type": "string"
+          },
+          "calendarRule": {
+            "type": "string",
+            "enum": [
+              "BUSINESS_DAY",
+              "FIRST_BUSINESS_DAY",
+              "LAST_BUSINESS_DAY",
+              "LAST_FISCAL_QUARTER_DAY",
+              "PRECEDING_BUSINESS_DAY",
+              "FOLLOWING_BUSINESS_DAY"
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ScheduleSettings"
+          },
+          "calendarComposition": {
+            "$ref": "#/components/schemas/CalendarComposition"
+          }
+        }
+      },
+      "ScheduleSettings": {
+        "type": "object",
+        "properties": {
+          "windowStart": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "windowEnd": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "overlap": {
+            "type": "string",
+            "enum": [
+              "ALLOW",
+              "WAIT",
+              "SKIP"
+            ]
+          },
+          "concurrency": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "CRON",
+              "ONCE",
+              "FIXED_RATE",
+              "FIXED_DELAY"
+            ]
+          },
+          "anchor": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "intervalMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "waitingFire": {
+            "type": "string"
+          },
+          "maxLatenessMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "WindowRequest": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "end": {
+            "type": "string",
+            "format": "time-local"
+          }
+        }
+      },
+      "TriggerRequest": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "CRON",
+              "ONCE",
+              "FIXED_RATE",
+              "FIXED_DELAY"
+            ]
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "intervalMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RecoveryRequest": {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "string",
+            "enum": [
+              "SKIP",
+              "FIRE_ONCE",
+              "CATCH_UP",
+              "HOLD"
+            ]
+          },
+          "catchUpLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxLatenessMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OverlapRequest": {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "string",
+            "enum": [
+              "ALLOW",
+              "WAIT",
+              "SKIP"
+            ]
+          },
+          "concurrency": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CalendarSetRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "AND",
+              "OR"
+            ]
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rule": {
+            "type": "string",
+            "enum": [
+              "BUSINESS_DAY",
+              "FIRST_BUSINESS_DAY",
+              "LAST_BUSINESS_DAY",
+              "LAST_FISCAL_QUARTER_DAY",
+              "PRECEDING_BUSINESS_DAY",
+              "FOLLOWING_BUSINESS_DAY"
+            ]
+          }
+        }
+      },
+      "CalendarAssignment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string",
+            "enum": [
+              "BUSINESS_DAY",
+              "FIRST_BUSINESS_DAY",
+              "LAST_BUSINESS_DAY",
+              "LAST_FISCAL_QUARTER_DAY",
+              "PRECEDING_BUSINESS_DAY",
+              "FOLLOWING_BUSINESS_DAY"
+            ]
+          }
+        }
+      },
+      "TenantRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "JobRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "handler": {
+            "type": "string"
+          },
+          "payload": {
+            "type": "string"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cron": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "policy": {
+            "type": "string",
+            "enum": [
+              "SKIP",
+              "FIRE_ONCE",
+              "CATCH_UP",
+              "HOLD"
+            ]
+          },
+          "catchUpLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startPaused": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Fire": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scheduleId": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "MISFIRE",
+              "MANUAL",
+              "HELD"
+            ]
+          }
+        }
+      },
+      "GroupRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Group": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "queueName": {
+            "type": "string"
+          }
+        }
+      },
+      "RenewRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "leaseSeconds": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CompletionRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "SUCCEEDED",
+              "RETRY",
+              "FAILED"
+            ]
+          },
+          "result": {
+            "type": "string"
+          }
+        }
+      },
+      "ClaimRequest": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "leaseSeconds": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Claim": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "CLAIMED",
+              "BUSY",
+              "TERMINAL",
+              "REJECTED"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "scheduleId": {
+            "type": "string"
+          },
+          "handler": {
+            "type": "string"
+          },
+          "payload": {
+            "type": "string"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attempt": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "token": {
+            "type": "string"
+          },
+          "terminalStatus": {
+            "type": "string"
+          }
+        }
+      },
+      "HeartbeatRequest": {
+        "type": "object",
+        "properties": {
+          "workerId": {
+            "type": "string"
+          },
+          "groupId": {
+            "type": "string"
+          }
+        }
+      },
+      "CalendarRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workingDays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MONDAY",
+                "TUESDAY",
+                "WEDNESDAY",
+                "THURSDAY",
+                "FRIDAY",
+                "SATURDAY",
+                "SUNDAY"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "holidays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "uniqueItems": true
+          },
+          "workingOverrides": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "uniqueItems": true
+          },
+          "fiscalYearStartMonth": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SingleBusinessCalendar": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workingDays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MONDAY",
+                "TUESDAY",
+                "WEDNESDAY",
+                "THURSDAY",
+                "FRIDAY",
+                "SATURDAY",
+                "SUNDAY"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "holidays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "uniqueItems": true
+          },
+          "workingOverrides": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "uniqueItems": true
+          },
+          "fiscalYearStartMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "logicalId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "descriptions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CalendarInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "effectiveTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "workingDays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MONDAY",
+                "TUESDAY",
+                "WEDNESDAY",
+                "THURSDAY",
+                "FRIDAY",
+                "SATURDAY",
+                "SUNDAY"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "fiscalYearStartMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exceptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExceptionDate"
+            }
+          }
+        }
+      },
+      "ExceptionDate": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "NON_WORKING",
+              "WORKING"
+            ]
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "RevisionView": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "calendar": {
+            "$ref": "#/components/schemas/SingleBusinessCalendar"
+          }
+        }
+      },
+      "MisfireAudit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scheduleId": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "through": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "SKIPPED",
+              "FIRED_LATE",
+              "COALESCED",
+              "CATCH_UP_LIMIT",
+              "HELD",
+              "TOO_LATE",
+              "PAUSED_SKIPPED",
+              "RELEASED",
+              "DROPPED"
+            ]
+          },
+          "fireId": {
+            "type": "string"
+          }
+        }
+      },
+      "Forecast": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "occurrences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastOccurrence"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastNote"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "hourlyUtcCounts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "ForecastNote": {
+        "type": "object",
+        "properties": {
+          "scheduleId": {
+            "type": "string"
+          },
+          "scheduleVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ForecastOccurrence": {
+        "type": "object",
+        "properties": {
+          "scheduleId": {
+            "type": "string"
+          },
+          "scheduleVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "localTime": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          }
+        }
+      },
+      "ExecutionView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scheduleId": {
+            "type": "string"
+          },
+          "queue": {
+            "type": "string"
+          },
+          "handler": {
+            "type": "string"
+          },
+          "payload": {
+            "type": "string"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "leaseUntil": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "result": {
+            "type": "string"
+          }
+        }
+      },
+      "Attempt": {
+        "type": "object",
+        "properties": {
+          "attemptNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finishedAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "result": {
+            "type": "string"
+          }
+        }
+      },
+      "ExecutorInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "queue": {
+            "type": "string"
+          },
+          "lastSeen": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PreviewDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "day": {
+            "type": "string",
+            "enum": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY",
+              "SATURDAY",
+              "SUNDAY"
+            ]
+          },
+          "covered": {
+            "type": "boolean"
+          },
+          "businessDay": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "Impact": {
+        "type": "object",
+        "properties": {
+          "scheduleId": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "currentNext": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "predictedNext": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "Expiry": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "effectiveTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "daysRemaining": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "assignedJobs": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "tenantBearer": {
+        "type": "http",
+        "description": "Tenant executor secret configured on the server; not the execution claim token.",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
