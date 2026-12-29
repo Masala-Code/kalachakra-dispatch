@@ -2,32 +2,35 @@
 
 **Simple scheduling. Reliable dispatch.** A Java 21, UNIX Cron Styled, multi-tenant distributed scheduler with durable message-driven dispatch. On-premises or cloud-neutral deployment; no Quartz, DAGs, workflows, or multi-trigger jobs.
 
-## Design
-
-- Exactly one schedule per job; many versioned business calendars per schedule.
-- Shared Spring JDBC persistence; active-active optimistic compare-and-set acquisition.
-- Transactional schedule advancement, occurrence, execution and outbox creation.
-- Spring AMQP confirmed publishing, cached channels and push consumers. Independent tenant/group RabbitMQ execution, retry and dead-letter queues. Chronological acquisition and outbox publishing; no central priority or execution-group capacity limit.
-- Tenant workers manage threads, resources and retry decisions; the scheduler records execution attempts. Optional job-level overlap and execution-window constraints are still enforced on claim.
-- Worker uses a tenant-authenticated execution API; **no scheduler database credentials**. Independent reference executor is optional.
-- Calendar interface BusinessCalendar, implementations SingleBusinessCalendar and CompositeBusinessCalendar, configuration CalendarComposition.
-- Core independent of Spring and JDBC; SLF4J logging facade only. Deployment on JVMs or containers, using existing database and RabbitMQ infrastructure.
-
-```
- SchedulerLifecycle                 OutboxPublisherLifecycle
-       |                                   |
-       +-- Schedules / Fires / Outbox -----+--> RabbitMQ (tenant/group)
-       |                                               |
- Execution API <--- claim, renew, report, heartbeat -- Tenant executor
-       |
- Executions + Execution Attempts
-```
-
-## Architectural differentiators
+## How Kalachakra differs
 
 Kalachakra deliberately separates the decision to schedule work from the act
 of running it. It is a scheduling and dispatch service, not a workflow or
 business execution engine.
+
+### Scheduling and execution operating models
+
+| Platform | Representative operating model | Execution mechanism |
+|---|---|---|
+| [Rundeck](https://docs.rundeck.com/6.0.0/manual/projects/node-execution/) | Server–Node | Remote execution through node-executor plugins such as SSH. |
+| [Apache DolphinScheduler](https://dolphinscheduler.apache.org/) | Master–Worker | Distributed task scheduling to worker groups. |
+| [Control-M](https://docs.bmc.com/xwiki/bin/view/Control-M-Orchestration/Control-M/workloadautomation/Control-M-Automation-API/ctmapi9211/) | Server–Agent | Job submission to agents installed on application hosts. |
+| [Apache Airflow (CeleryExecutor)](https://airflow.apache.org/docs/apache-airflow-providers-celery/stable/celery_executor.html) | Scheduler–Broker–Worker | Tasks are queued through a message broker and executed by Celery workers. |
+| **Kalachakra Dispatch** | **Transactional outbox–Broker–Tenant executor** | Scheduling persists dispatch intent atomically; an independent publisher sends execution IDs to durable tenant/group queues consumed by independently managed executors. |
+
+This comparison illustrates representative execution architectures, not feature
+completeness, performance or product superiority. Other products may support
+alternative operating models. Product names identify their respective products;
+Kalachakra is not affiliated with or endorsed by them.
+
+### What makes Kalachakra different?
+
+**Schedule centrally. Dispatch reliably. Execute independently.**
+
+Message-driven execution and the transactional outbox pattern are established
+approaches. Kalachakra's distinguishing proposition is their combination with
+focused scheduling, durable per-tenant/group dispatch and tenant-owned execution
+through an authenticated, language-independent execution API.
 
 ```mermaid
 flowchart LR
@@ -60,6 +63,27 @@ flowchart LR
 These are design properties, not performance or availability benchmarks.
 Production scaling and external database/HA validation remain outstanding;
 see [verification results](verification/RESULTS.md).
+
+## Design
+
+- Exactly one schedule per job; many versioned business calendars per schedule.
+- Shared Spring JDBC persistence; active-active optimistic compare-and-set acquisition.
+- Transactional schedule advancement, occurrence, execution and outbox creation.
+- Spring AMQP confirmed publishing, cached channels and push consumers. Independent tenant/group RabbitMQ execution, retry and dead-letter queues. Chronological acquisition and outbox publishing; no central priority or execution-group capacity limit.
+- Tenant workers manage threads, resources and retry decisions; the scheduler records execution attempts. Optional job-level overlap and execution-window constraints are still enforced on claim.
+- Worker uses a tenant-authenticated execution API; **no scheduler database credentials**. Independent reference executor is optional.
+- Calendar interface BusinessCalendar, implementations SingleBusinessCalendar and CompositeBusinessCalendar, configuration CalendarComposition.
+- Core independent of Spring and JDBC; SLF4J logging facade only. Deployment on JVMs or containers, using existing database and RabbitMQ infrastructure.
+
+```
+ SchedulerLifecycle                 OutboxPublisherLifecycle
+       |                                   |
+       +-- Schedules / Fires / Outbox -----+--> RabbitMQ (tenant/group)
+       |                                               |
+ Execution API <--- claim, renew, report, heartbeat -- Tenant executor
+       |
+ Executions + Execution Attempts
+```
 
 ## Maven modules
 
