@@ -16,7 +16,7 @@
 - Spring AMQP transport with confirmed mandatory publishing, cached channels,
   push consumers, tenant/group routing, durable retry and dead-letter queues.
 - Quorum queues default to at-least-once dead-letter routing; classic is optional
-  with weaker guarantees. See the [broker migration guide](docs/BROKER.md) before
-  upgrading older installations.
+  with weaker guarantees. See the [broker configuration guide](docs/BROKER.md) for compatible
+  queue settings.
 
 Historical verification and known limits: [verification/RESULTS.md](verification/RESULTS.md).

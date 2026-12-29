@@ -1,8 +1,8 @@
 # RabbitMQ integration — 0.22.0
 
 Kalachakra is a scheduler and dispatcher, not a centralized job execution engine.
-Spring AMQP replaces the previous short-lived channel/polling adapter. The
-scheduling transaction, outbox, fencing tokens and execution history are retained.
+Spring AMQP provides confirmed publishing and push-based consumption. The
+scheduling transaction, outbox, fencing tokens and execution history remain authoritative.
 Tenant executors are optional and independently deployable; no database access is needed.
 
 ## Topology
@@ -108,20 +108,6 @@ execution IDs. Monitor READY age, publisher failures/returns, consumer count,
 unacknowledged/ready/retry/DLQ depth, lease timeouts and broker disk alarms.
 A queue administrator deleting/purging persisted messages can lose work;
 database SENT is not proof that an execution was completed.
-
-## Upgrade from before 0.21.0 / fresh installation
-
-Fresh installations use the same complete database DDL (no ALTER statements).
-No new database tables or migrations in 0.22.0; 0.21.0 topology is unchanged. Existing queues created in 0.20.0 may
-have immutable arguments that differ (DLX, overflow, delivery limit, queue type).
-A broker rejects inconsistent declarations rather than silently changing them.
-Do not purge queues or mix old/new consumers during migration. Stop old
-publishers and workers; drain/reconcile outstanding IDs and terminal results;
-coordinate queue export/recovery with broker operators if needed; recreate
-the affected empty queues with the new declarations, then start the new
-publisher/executor. Keep the database. Test broker and API compatibility before
-rolling upgrades. The optional `terminalStatus` claim field is additive; deploy
-the matching server and executor versions.
 
 ## Verification
 

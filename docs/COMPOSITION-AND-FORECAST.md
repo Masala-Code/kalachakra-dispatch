@@ -1,4 +1,4 @@
-# Kalachakra Dispatch 0.15 — Composite calendars and future scheduling forecast
+# Kalachakra Dispatch — Composite calendars and future scheduling forecast
 
 The job-to-schedule relationship remains strictly one-to-one. No additional
 triggers have been introduced. A job can optionally reference a single calendar

@@ -2,7 +2,7 @@
 
 ## 1. Purpose and scope
 
-A database-backed scheduler for UNIX five-field cron and simple non-cron triggers.
+A database-backed scheduler supporting UNIX Cron Styled five-field expressions and simple non-cron triggers.
 The platform determines **when** a job should fire; tenant executors determine
 **how** to execute it. The scheduler does not host arbitrary tenant business code,
 DAGs or workflows. One job maps to exactly one schedule. A schedule can reference
@@ -76,39 +76,12 @@ dependency cycle.
 
 ### Persistence implementation
 
-PlatformStore and JdbcStore share the same JdbcTemplate and TransactionTemplate
-backed by JdbcTransactionManager for the shared DataSource. Both use Spring JDBC
-directly, with no generic wrapper. Each class has a NamedParameterJdbcTemplate
-for complex writes. The templates bind parameters, close resources and
-participate in the same thread-bound transaction. TransactionTemplate defines
-explicit atomic groups without AOP or a Spring application context.
-The two domain-specific hooks retain atomic schedule/job and schedule/fire/outbox
-writes. Spring's unchecked database exceptions propagate naturally and roll back
-transactions; the management and calendar controllers map integrity violations
-to HTTP 409 and other database/transaction failures to 503. No SQL exception is
-declared at the core repository boundary.
+- `JdbcStore` manages schedules, calendars and versioned acquisition; `PlatformStore` manages job routing, execution history and the outbox.
+- Spring JDBC (`JdbcTemplate`, `NamedParameterJdbcTemplate`) handles parameter binding and resource management. A shared `JdbcTransactionManager` and `TransactionTemplate` preserve atomic schedule/job and schedule/fire/outbox writes.
+- Version CAS and lease/token checks coordinate concurrent instances. SQL failures roll back the transaction; management/calendar APIs map integrity conflicts to HTTP 409 and database failures to 503.
+- No JPA, Hibernate or generic persistence framework. H2 can initialize locally; Oracle and PostgreSQL use the supplied fresh-installation DDL.
 
-Simple statements use positional parameters; multi-column inserts and CAS
-updates use named parameters. Per-query limits use a statement callback, not
-mutable template-wide configuration. Calendar member hydration reads the
-immutable calendar snapshot version after closing the parent result set;
-this avoids holding two connections per read. H2 initialization uses Spring's
-ResourceDatabasePopulator; production databases still use manual SQL installation.
-
-No JPA entities, Hibernate sessions, or ORM lifecycle are present. The core and
-tenant-executor do not depend on Spring JDBC. The runtime depends on the
-persistence module, but its source does not use Spring APIs.
-
-| Transaction | Atomic operations |
-|---|---|
-| create calendar | Calendar header + all date rows |
-| create job | Schedule + calendar snapshot (if any) + route metadata |
-| schedule change | Version CAS, calendar snapshot, fires, executions, outbox, misfire audit |
-| claim outbox | Lease/token CAS + read claimed event |
-| claim execution | Schedule and execution row locks, lease validation, attempt creation |
-| complete execution | Execution state + attempt state, with fenced claim token |
-| resolve held fire | Execution state + outbox state + audit |
-
+Transaction boundaries and the complete data model are described below.
 
 ## 4. Data model and transaction boundaries
 

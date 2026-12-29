@@ -1,6 +1,6 @@
 # Kalachakra Dispatch 0.22.0
 
-**Simple scheduling. Reliable dispatch.** A Java 21, UNIX-cron, multi-tenant distributed scheduler with durable message-driven dispatch. On-premises or cloud-neutral deployment; no Quartz, DAGs, workflows, or multi-trigger jobs.
+**Simple scheduling. Reliable dispatch.** A Java 21, UNIX Cron Styled, multi-tenant distributed scheduler with durable message-driven dispatch. On-premises or cloud-neutral deployment; no Quartz, DAGs, workflows, or multi-trigger jobs.
 
 ## Design
 
@@ -39,7 +39,7 @@ flowchart LR
     A --> D
 ```
 
-- **Native UNIX cron:** five-field expressions with business calendars, time
+- **UNIX Cron Styled scheduling:** five-field expressions with business calendars, time
   zones, recovery and forecasting.
 - **Transactional outbox:** the scheduling decision and dispatch intent are
   committed atomically. An unavailable broker does not prevent due occurrences
@@ -131,9 +131,9 @@ module POMs for dependency definitions.
 - All detailed documentation is under `docs/`.
 - No schema, queue topology, REST contract or scheduling-policy changes from 0.21.0.
   Existing matching 0.21.0 installations require no database or broker migration.
-- If upgrading from before 0.21.0, read [broker upgrade instructions](docs/BROKER.md):
-  immutable RabbitMQ queue arguments changed in 0.21.0. Mixed-version rolling
-  upgrades have not been tested.
+- RabbitMQ queue arguments must match the configured topology; see the
+  [broker configuration guide](docs/BROKER.md). Mixed-version rolling upgrades
+  have not been tested.
 
 ## Start server locally
 
@@ -372,7 +372,7 @@ job metadata, while the retry decision and delay are tenant-owned.
 | [COMPOSITION-AND-FORECAST.md](docs/COMPOSITION-AND-FORECAST.md) | Multiple calendars and forecast |
 | [POLICIES.md](docs/POLICIES.md) | Trigger, window, overlap, misfire policies and controlled recovery |
 | [EXECUTION-API.md](docs/EXECUTION-API.md) | Tenant executor configuration, protocol and result reporting |
-| [BROKER.md](docs/BROKER.md) | Queue topology, RabbitMQ configuration, retry/DLQ and migration |
+| [BROKER.md](docs/BROKER.md) | Queue topology, RabbitMQ configuration and retry/DLQ |
 | [OPERATIONAL-BEHAVIOUR.md](docs/OPERATIONAL-BEHAVIOUR.md) | Failure, downtime, recovery, audit and HA scenarios |
 | [LOGGING.md](docs/LOGGING.md) | Log levels, correlation, configuration and troubleshooting |
 | [Verification results](verification/RESULTS.md) | Actual test outcomes, reproducibility and limitations |
