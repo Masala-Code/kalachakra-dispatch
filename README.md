@@ -6,6 +6,8 @@
 
 **Simple scheduling. Reliable dispatch.** A Java 21, UNIX Cron Styled, multi-tenant distributed scheduler with durable message-driven dispatch. On-premises or cloud-neutral deployment; no Quartz, DAGs, workflows, or multi-trigger jobs.
 
+**Why Kalachakra?** Kalachakra (कालचक्र) means **“wheel of time”** in Sanskrit. The name reflects the recurring rhythm of cron schedules and the separation of scheduling from execution: *Time turns. Kalachakra dispatches. Tenants execute.*
+
 ## How Kalachakra differs
 
 Kalachakra deliberately separates the decision to schedule work from the act
