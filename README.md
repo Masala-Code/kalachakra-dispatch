@@ -1,5 +1,9 @@
 # Kalachakra Dispatch 0.22.0
 
+[![Java CI](https://github.com/Masala-Code/kalachakra-dispatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Masala-Code/kalachakra-dispatch/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/projects/jdk/21/)
+
 **Simple scheduling. Reliable dispatch.** A Java 21, UNIX Cron Styled, multi-tenant distributed scheduler with durable message-driven dispatch. On-premises or cloud-neutral deployment; no Quartz, DAGs, workflows, or multi-trigger jobs.
 
 ## How Kalachakra differs

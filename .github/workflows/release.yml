@@ -1,0 +1,61 @@
+name: Publish release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build and test the release
+        run: mvn --batch-mode --no-transfer-progress clean verify
+      - name: Package release assets and notes
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import xml.etree.ElementTree as E; print(E.parse("pom.xml").getroot().find("{http://maven.apache.org/POM/4.0.0}version").text)')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          mkdir -p release-assets
+          cp "scheduler-app/target/scheduler-app-$version.jar" release-assets/
+          cp "tenant-executor/target/tenant-executor-$version-exec.jar" release-assets/
+          (cd release-assets && sha256sum *.jar > SHA256SUMS.txt)
+          python3 - "$version" <<'PY'
+          from pathlib import Path
+          import sys
+          version = sys.argv[1]
+          source = Path("CHANGELOG.md").read_text()
+          marker = "## " + version
+          start = source.index(marker)
+          end = source.find("\n## ", start + len(marker))
+          section = source[start:] if end < 0 else source[start:end]
+          notes = section.rstrip() + "\n\n## Getting started\n\nJava 21 is required. See the README and docs for configuration, APIs, security, and verification. The scheduler application and optional tenant executor are attached as executable JARs. SHA256SUMS.txt verifies their integrity.\n\nThis is a pre-1.0 release. Native PostgreSQL and Oracle, multi-node RabbitMQ failover, production capacity and production security remain to be validated. Dispatch is at-least-once; tenant handlers must be idempotent.\n"
+          Path("release-notes.md").write_text(notes)
+          PY
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Create version tag and release with JARs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.package.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "v$RELEASE_VERSION" release-assets/* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Kalachakra Dispatch v$RELEASE_VERSION" \
+            --notes-file release-notes.md
