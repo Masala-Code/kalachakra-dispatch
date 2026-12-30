@@ -189,8 +189,6 @@ module POMs for dependency definitions.
 - Routine polling, lease renewals and successful heartbeats do not produce logs;
   repeated loop errors are throttled, while metrics still count every error.
 - All detailed documentation is under `docs/`.
-- No schema, queue topology, REST contract or scheduling-policy changes from 0.21.0.
-  Existing matching 0.21.0 installations require no database or broker migration.
 - RabbitMQ queue arguments must match the configured topology; see the
   [broker configuration guide](docs/BROKER.md). Mixed-version rolling upgrades
   have not been tested.
