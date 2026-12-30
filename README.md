@@ -21,28 +21,12 @@
 Feedback, suggestions, enterprise adoption enquiries and technical discussions are welcome.
 For security vulnerability reporting, please follow the [security policy](SECURITY.md).
 
-**[Five-minute quick start](docs/QUICKSTART.md)** ·
+**[Get started in 5 minutes](docs/QUICKSTART.md)** ·
 [Architecture](docs/ARCHITECTURE.md) ·
 [Enterprise use cases](docs/ENTERPRISE_USE_CASES.md) ·
 [Cyber hygiene](docs/CYBER_HYGIENE.md) ·
 [Roadmap](docs/ROADMAP.md) ·
 [Download v0.22.0](https://github.com/Masala-Code/kalachakra-dispatch/releases/tag/v0.22.0)
-
-## Get started in five minutes
-
-Java 21 and curl are all you need for the local scheduling demo:
-
-```sh
-curl -fL -o scheduler-app-0.22.0.jar https://github.com/Masala-Code/kalachakra-dispatch/releases/download/v0.22.0/scheduler-app-0.22.0.jar
-java -jar scheduler-app-0.22.0.jar
-```
-
-Open [Swagger UI](http://localhost:8080/swagger-ui.html) or follow the
-[step-by-step quick start](docs/QUICKSTART.md) to create a tenant, group and job,
-trigger it immediately and inspect its execution history. H2 initializes
-automatically; RabbitMQ is optional for this local scheduling-only demo.
-The publisher defaults to disabled, so actual execution requires broker and
-tenant executor setup.
 
 ## How Kalachakra differs
 
@@ -99,8 +83,10 @@ through an authenticated, language-independent execution API.
 - **Practical reliability:** confirmed at-least-once publishing, bounded
   recovery, fenced claims, delayed retries and an execution/audit ledger.
   Duplicate delivery remains possible; tenant handlers must be idempotent.
-- **Focused infrastructure:** Java and a relational database, with RabbitMQ required only for MQ
-  dispatch; local scheduler/API development needs only the JVM and embedded H2.
+- **Focused infrastructure:** A lightweight JVM application backed by PostgreSQL or Oracle,
+  with RabbitMQ required only for MQ dispatch. Configurable runtime roles and fewer
+  required infrastructure components simplify deployment and reduce operational overhead.
+  Local scheduler/API development needs only the JVM and embedded H2.
 - **Job Dispatch:** Choose `MQ` (default) or `HTTP` when defining a job. The same scheduler and transactional outbox serve both paths. An independent HTTP dispatcher invokes tenant-approved microservice endpoints without RabbitMQ or a tenant executor, tracks success/failure and supports authenticated asynchronous completion. Existing MQ jobs work as before. See the [HTTP dispatch guide](docs/HTTP-DISPATCH.md) for configuration, examples and existing database upgrades. This feature is available from source on main; the published v0.22.0 binary remains unchanged.
 
 These are design properties, not performance or availability benchmarks.
