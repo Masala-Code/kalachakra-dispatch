@@ -12,18 +12,32 @@ change based on design assessments, practical requirements and feedback.
 
 | Capability | Priority | Status | Focus |
 |---|---|---|---|
+| Deadline Alerts Implementation and Tracking | P1 | Under Design | Tenant/job-owner-defined completion deadlines; detect and alert on overdue executions, including those not started or still running, and retain deadline history. |
 | Job dependency management | P1 | Under Design | Outcome-based job dependencies, occurrence matching, circular dependency detection and durable dependency waiting; no workflow orchestration. |
 | Web-based management console | P2 | Planned | Tenant and job management, calendars, schedules, execution history, forecasts and operational visibility. |
-| Deadline Alerts Implementation and Tracking | P2 | Planned | Tenant/job-owner-defined completion deadlines; detect and alert on overdue executions, including those not started or still running, and retain deadline history. |
 | Extended performance and resilience testing | P3 | Planned | Deployment-driven capacity, sustained load and failure-recovery validation beyond the existing local benchmark. |
 | Advanced operational metrics | — | Under Consideration | Assess additional metrics that offer meaningful operational value beyond existing logs, health and metrics endpoints. |
 
 **Priority:** P1 = high, P2 = next, P3 = subsequent. Items under consideration
 are not committed for implementation.
 
-**Status:** Under Design = being assessed and designed; Planned = intended for
-future development; Under Consideration = subject to further evaluation;
-Delivered = implemented and available.
+### Roadmap lifecycle
+
+**Under Consideration → Accepted → Under Design → Planned → Implementation in Progress → Delivered**
+
+| Status | Meaning |
+|---|---|
+| Under Consideration | Idea being evaluated for usefulness, feasibility and alignment with project principles. |
+| Accepted | Capability approved in principle; detailed design and delivery scope are not yet finalized. |
+| Under Design | Requirements, architecture and operational behaviour are being worked out. |
+| Planned | Design and scope agreed; implementation is queued. |
+| Implementation in Progress | Development, testing and documentation are underway. |
+| Delivered | Implemented, validated within the documented test scope and available in a release. |
+| Reverted | A previously implemented or delivered change has been withdrawn; the reason and impact should be recorded. |
+
+A capability may be deferred or rejected at any pre-delivery stage; reverted is
+an exceptional outcome rather than a required lifecycle step. A capability may
+return to an earlier stage if its design or scope needs reassessment.
 
 ## Delivered capabilities
 
