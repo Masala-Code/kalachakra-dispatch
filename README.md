@@ -13,6 +13,14 @@
 
 **Why Kalachakra?** Kalachakra (कालचक्र) means **“wheel of time”** in Sanskrit. The name reflects the recurring rhythm of cron schedules and the separation of scheduling from execution: *You define time. Kalachakra takes care of dispatch. Tenants execute.*
 
+### Maintainer & Contact
+
+**Maintainer:** Ravindra P.  
+**Email:** [darkavenger57@yahoo.co.in](mailto:darkavenger57@yahoo.co.in)
+
+Feedback, suggestions, enterprise adoption enquiries and technical discussions are welcome.
+For security vulnerability reporting, please follow the [security policy](SECURITY.md).
+
 **[Five-minute quick start](docs/QUICKSTART.md)** ·
 [Architecture](docs/ARCHITECTURE.md) ·
 [Enterprise use cases](docs/ENTERPRISE_USE_CASES.md) ·
