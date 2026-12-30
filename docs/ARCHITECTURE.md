@@ -2,7 +2,7 @@
 
 ## 1. Purpose and scope
 
-A database-backed scheduler supporting UNIX Cron Styled five-field expressions and simple non-cron triggers.
+A database-backed scheduler supporting UNIX Cron Styled five-field expressions and simple non-cron triggers, including named EVENT notifications in source builds.
 The platform determines **when** a job should fire; tenant-side services or executors determine
 **how** to execute it. The scheduler does not host arbitrary tenant business code,
 DAGs or workflows. One job maps to exactly one schedule. A schedule can reference
@@ -40,6 +40,8 @@ Each job selects MQ (default) or HTTP. Schedule acquisition and atomic fire/exec
 
 ```mermaid
 flowchart LR
+  E[External event producer] --> EV[Event REST API]
+  EV --> DB
   U[Operator or tenant management client] --> API[Management and Calendar REST APIs]
   API --> DB[(Shared Oracle / PostgreSQL / H2)]
   S1[Scheduler instance A] --> DB
@@ -96,7 +98,7 @@ Production dependencies are shown; test-only dependencies omitted.
 | scheduler-core | Schedule, Fire, MisfireAudit, ScheduleSettings, CalendarInput, BusinessCalendar, SingleBusinessCalendar, CompositeBusinessCalendar, CalendarComposition, CronEngine, Scheduler, ScheduleRepository | Pure-Java domain, calculation, policy and repository contract; no Spring, RabbitMQ, POI or JDBC store |
 | scheduler-persistence | JdbcStore, PlatformStore | Spring JDBC, SQL, database clock, CAS, transactions, route metadata, execution attempts, outbox and schema |
 | scheduler-runtime | SchedulerCycle, OutboxPublisher, HttpDispatcher | One scheduling/publishing/HTTP dispatch pass independent of Spring lifecycle |
-| scheduler-app | PlatformApplication, PlatformConfiguration, ManagementApi, CalendarApi, ExecutionApi, CalendarFiles, SchedulerLifecycle, OutboxPublisherLifecycle, HttpDispatcherLifecycle, RuntimeTask, SchedulerMetrics, OpenApiConfiguration | Configuration and startup, REST, file import/export, periodic threads, metrics and Swagger |
+| scheduler-app | PlatformApplication, PlatformConfiguration, ManagementApi, CalendarApi, ExecutionApi, EventApi, CalendarFiles, SchedulerLifecycle, OutboxPublisherLifecycle, HttpDispatcherLifecycle, RuntimeTask, SchedulerMetrics, OpenApiConfiguration | Configuration and startup, REST, file import/export, periodic threads, metrics and Swagger |
 | dispatch-http | HttpTransport | Bounded Java HTTP client, tenant origin allowlist and scoped bearer credentials |
 | dispatch-transport | Broker, RabbitBroker, ExecutionGateway | Spring AMQP adapter, durable per-group topology, cached channels, confirmed publication, push listeners and tenant callback contract |
 | tenant-executor | ExecutorRuntime, Worker, HttpExecutionGateway, JobHandler, CommandJobHandler | Independent worker lifecycle, local execution, claim and renewal, acknowledgment and retry |
@@ -124,6 +126,8 @@ erDiagram
   EXECUTION_GROUPS |o--o{ JOBS : routes_MQ
   SCHEDULES ||--|| JOBS : defines
   SCHEDULES ||--o{ FIRES : generates
+  TENANTS ||--o{ EVENT_RECEIPTS : receives
+  EVENT_RECEIPTS |o--o{ FIRES : triggers
   SCHEDULES ||--o{ MISFIRE_AUDIT : records
   SCHEDULES ||--o{ SCHEDULE_CALENDAR_MEMBERS : references
   BUSINESS_CALENDARS ||--o{ SCHEDULE_CALENDAR_MEMBERS : included_or_excluded
@@ -132,6 +136,17 @@ erDiagram
   EXECUTIONS ||--o{ EXECUTION_ATTEMPTS : attempts
   EXECUTIONS ||--o| EVENT_OUTBOX : publishes
   EXECUTORS }o..|| EXECUTION_GROUPS : logical_queue
+  SCHEDULES {
+    varchar event_name
+  }
+  FIRES {
+    varchar event_receipt_id
+  }
+  EVENT_RECEIPTS {
+    varchar event_id
+    varchar event_name
+    varchar tenant_id
+  }
   JOBS {
     varchar dispatch_type
     varchar http_url
@@ -152,11 +167,12 @@ execution uses the same ID as its fire and outbox row. EXECUTORS relates by
 queue name, not FK. The platform creates the job/schedule pair and fire/execution/
 outbox trio transactionally; the schema itself also supports standalone core
 schedule tests without job metadata. See the [schema scripts](../scheduler-persistence/src/main/resources/db)
-for the exact 13-table physical definitions.
+for the exact 14-table physical definitions.
 
 | Transaction | Changes |
 |---|---|
 | Job registration | Insert SCHEDULES and JOBS together |
+| Event ingestion | Insert unique tenant event receipt, CAS matched eligible schedules and insert fire/execution/outbox records atomically; commit counts |
 | Firing | CAS SCHEDULES version, insert FIRES, EXECUTIONS, EVENT_OUTBOX and MISFIRE_AUDIT where applicable |
 | Calendar reassignment | CAS schedule version and insert/update versioned membership |
 | Publisher claim | Conditional update EVENT_OUTBOX READY or expired SENDING to SENDING with token and lease |
@@ -226,6 +242,10 @@ duplicate occurrences for one version, not exactly-once tenant side effects.
   again at executor claim. Optional overlap is job-local lease admission.
   A lease does not itself terminate an old process.
 
+### Event-driven scheduling (source build)
+
+The authenticated Event API invokes the existing PlatformStore transaction directly. The receipt is unique by tenant and producer ID; it queries indexed named event schedules, evaluates pause/calendar eligibility and reuses the Scheduler CAS and fire hook. One transaction commits all matching fires and receipt counts or rolls back. The clock-based scheduler never polls event-only jobs (NEVER sentinel). No dedicated engine or additional runtime. See [event triggers](EVENT-TRIGGERS.md) for the complete API and failure contract.
+
 ## 6. Calendar and forecasting design
 
 BusinessCalendar is the interface; SingleBusinessCalendar defines weekday and
@@ -245,7 +265,7 @@ Forecast is read-only: it resolves the same calendars and rules, iterates
 eligible future times, and merges results by instant across jobs. It does not
 write schedules, fires or a forecast table. Paused, consumed one-time and
 waiting fixed-delay jobs have explicit notes; fixed-delay future runs beyond
-the currently knowable occurrence cannot be predicted. Limit and horizon
+the currently knowable occurrence cannot be predicted. EVENT schedules report WAITING_FOR_EVENT; there is no predicted timestamp. Limit and horizon
 bounds prevent expensive unbounded requests.
 
 ## 7. Dispatch and execution lifecycle

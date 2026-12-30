@@ -29,3 +29,7 @@ environment-specific security testing before production deployment.
 ## Direct HTTP dispatch (source builds)
 
 Disabled by default. Configure explicit tenant origins and restrict outbound network access to approved services. Redirects are disabled; use scoped bearer references in external secret configuration, protect management APIs, and avoid secrets in URLs or payloads. Callback tokens and tenant bearer credentials must be protected independently. See [HTTP dispatch security](docs/HTTP-DISPATCH.md#retries-and-safety).
+
+## Event ingress (source builds)
+
+Event routes deny requests by default. Configure dedicated tenant event tokens of at least 32 characters, distinct from executor/outbound credentials, protect secrets outside source control and use trusted TLS. Restrict ingress to authorized producers and rate-limit at the gateway. A token permits event submission and receipt history within its tenant. See [event triggers](docs/EVENT-TRIGGERS.md).

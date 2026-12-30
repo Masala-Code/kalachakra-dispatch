@@ -48,7 +48,7 @@
     "method": "POST",
     "path": "/api/tenants/{tenant}/jobs",
     "summary": "Create job and schedule",
-    "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional. dispatchType defaults to MQ; HTTP uses http settings without groupId or handler. See HTTP dispatch guide.",
+    "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional. dispatchType defaults to MQ; HTTP uses http settings without groupId or handler. See HTTP dispatch guide. For EVENT, supply triggerType=EVENT and eventName instead of cron; omit misfire settings.",
     "status": "201",
     "body": {
       "id": "report",
@@ -326,7 +326,7 @@
     "method": "PUT",
     "path": "/api/tenants/{tenant}/jobs/{job}/trigger-type",
     "summary": "Set trigger type",
-    "description": "Replaces single trigger: CRON, ONCE, FIXED_RATE, FIXED_DELAY. UTC start; intervalMs 1000–31536000000 for rate/delay. ONCE uses 0; CRON null start and 0 interval.",
+    "description": "Replaces single trigger: CRON, ONCE, FIXED_RATE, FIXED_DELAY. UTC start; intervalMs 1000–31536000000 for rate/delay. ONCE uses 0; CRON null start and 0 interval. EVENT requires eventName, no start or interval; use schedule replacement to return to cron.",
     "status": "200",
     "body": {
       "type": "FIXED_RATE",
@@ -715,6 +715,57 @@
       "400",
       "401",
       "404"
+    ]
+  },
+  {
+    "tag": "Event triggers",
+    "method": "POST",
+    "path": "/api/tenants/{tenant}/events",
+    "summary": "Submit event",
+    "description": "Atomically record a tenant notification and create eligible fires/executions/outbox. Duplicate ID with same name/source returns the existing receipt. Maximum 1000 matching jobs.",
+    "status": "202",
+    "eventSecurity": true,
+    "errors": [
+      "400",
+      "401",
+      "404",
+      "409",
+      "503"
+    ],
+    "body": {
+      "eventId": "FILE-001",
+      "eventName": "DAILY_FILE_RECEIVED",
+      "source": "file-transfer"
+    }
+  },
+  {
+    "tag": "Event triggers",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/events",
+    "summary": "List event receipts",
+    "description": "Tenant-scoped receipt history, including matching, triggered and skipped job counts.",
+    "status": "200",
+    "eventSecurity": true,
+    "errors": [
+      "400",
+      "401",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Event triggers",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/events/{eventId}",
+    "summary": "Get event details",
+    "description": "Return committed receipt and associated execution IDs, modes and current outcomes.",
+    "status": "200",
+    "eventSecurity": true,
+    "errors": [
+      "400",
+      "401",
+      "404",
+      "503"
     ]
   }
 ]

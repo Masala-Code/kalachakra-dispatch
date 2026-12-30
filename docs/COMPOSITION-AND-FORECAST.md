@@ -86,7 +86,7 @@ A forecast enumerates expected recurring scheduled instants, not committed
 execution records. It uses the same rule processing as the live scheduler:
 UNIX cron, time zone / DST, calendar composition, fixed-rate, one-time,
 and execution windows. Forecast does **not** create fires, execution/outbox
-records, audits, acquire locks, or modify schedule state.
+records, audits, acquire locks, or modify schedule state. EVENT schedules have no predictable instant and return a WAITING_FOR_EVENT note (or PAUSED when paused). Calendar eligibility for an event is evaluated on the actual receipt date in the job zone.
 
 Single job:
 ```sh

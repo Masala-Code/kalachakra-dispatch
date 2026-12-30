@@ -1,9 +1,25 @@
 -- Kalachakra Dispatch fresh installation schema — oracle
 -- Run once against an empty dedicated schema. No migration or data updates.
 
+CREATE TABLE tenants (
+  id VARCHAR2(63) PRIMARY KEY
+);
+CREATE TABLE event_receipts (
+  id VARCHAR2(64) PRIMARY KEY,
+  tenant_id VARCHAR2(63) NOT NULL REFERENCES tenants(id),
+  event_id VARCHAR2(63) NOT NULL,
+  event_name VARCHAR2(63) NOT NULL,
+  source VARCHAR2(63) NOT NULL,
+  received_at NUMBER(19) NOT NULL,
+  matched_jobs NUMBER(10) NOT NULL,
+  triggered_jobs NUMBER(10) NOT NULL,
+  skipped_jobs NUMBER(10) NOT NULL,
+  UNIQUE(tenant_id,event_id)
+);
+CREATE INDEX event_receipts_history ON event_receipts(tenant_id,received_at);
 CREATE TABLE schedules (
   id VARCHAR2(128) PRIMARY KEY,
-  cron VARCHAR2(256) NOT NULL,
+  cron VARCHAR2(256),
   zone_id VARCHAR2(128) NOT NULL,
   policy VARCHAR2(16) NOT NULL,
   catch_up_limit NUMBER(10) NOT NULL,
@@ -13,20 +29,21 @@ CREATE TABLE schedules (
   calendar_id VARCHAR2(128),
   calendar_rule VARCHAR2(32),
   settings VARCHAR2(512),
-  calendar_set_version NUMBER(19)
+  calendar_set_version NUMBER(19),
+  event_name VARCHAR2(63)
 );
 CREATE INDEX schedules_due ON schedules(paused,next_fire);
+CREATE INDEX schedules_event_name ON schedules(event_name);
 CREATE TABLE fires (
   id VARCHAR2(64) PRIMARY KEY,
   schedule_id VARCHAR2(128) NOT NULL REFERENCES schedules(id),
   scheduled_at NUMBER(19) NOT NULL,
   recorded_at NUMBER(19) NOT NULL,
-  kind VARCHAR2(16) NOT NULL
+  kind VARCHAR2(16) NOT NULL,
+  event_receipt_id VARCHAR2(64) REFERENCES event_receipts(id)
 );
 CREATE INDEX fires_schedule ON fires(schedule_id,scheduled_at);
-CREATE TABLE tenants (
-  id VARCHAR2(63) PRIMARY KEY
-);
+CREATE INDEX fires_event_receipt ON fires(event_receipt_id);
 CREATE TABLE execution_groups (
   tenant_id VARCHAR2(63) NOT NULL,
   group_id VARCHAR2(63) NOT NULL,

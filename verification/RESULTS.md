@@ -45,6 +45,10 @@ full native database integration matrix.
 
 [GitHub Actions validation run](https://github.com/Masala-Code/kalachakra-dispatch/actions/runs/52772191690): all seven Maven modules built; 75 tests passed, one external-database test skipped. Nine HTTP runtime tests passed; API tests cover default fields, dispatch lookup and authenticated completion. Packaged HTTP-only, API/Swagger (41 operations), actual RabbitMQ and two-JVM active-active smoke tests passed. Fresh and upgrade DDL also exercised locally with H2 dialect modes; native PostgreSQL/Oracle upgrades remain unverified. This does not constitute an HTTP throughput benchmark or native database certification.
 
+## Event trigger source validation — 2026-12-30
+
+[GitHub Actions run](https://github.com/Masala-Code/kalachakra-dispatch/actions/runs/52788607318): all seven modules built; 81 JUnit tests passed, one native external-database test skipped. Six new tests cover fan-out to both dispatch modes, duplicate/concurrent receipt submission, tenant isolation, pause/calendar filtering, rollback and retry, manual triggering, forecast, trigger replacement, API auth/history and incremental migrations on H2 including dialect modes. Existing RabbitMQ and active-active smoke tests passed. Packaged HTTP-only smoke verified authenticated event invocation while the scheduler loop and MQ were disabled, with duplicate suppression. Swagger generated and checked all 44 API operations. Native PostgreSQL/Oracle migration execution and event throughput under load remain unverified.
+
 ## Not yet verified
 
 Full native PostgreSQL integration matrix, native Oracle, RabbitMQ multi-node

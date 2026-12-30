@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- EVENT trigger type and authenticated tenant notification API, atomic fan-out to existing MQ or HTTP dispatch, durable receipts and duplicate prevention.
+- Event-specific incremental migrations, event history endpoints, calendar and pause semantics, forecast notes, API/Swagger documentation and tests.
+
 - Job-level MQ (default) or direct HTTP dispatch through the transactional outbox, with an independently deployable HTTP runtime.
 - Durable HTTP attempts and outcomes, opt-in idempotent retries, authenticated asynchronous completion and tenant-specific origin allowlists.
 - Dispatch configuration REST endpoint, Swagger/OpenAPI updates, full fresh schemas and separate optional upgrade scripts; HTTP smoke and regression tests.

@@ -1,9 +1,25 @@
 -- Kalachakra Dispatch fresh installation schema — postgresql
 -- Run once against an empty dedicated schema. No migration or data updates.
 
+CREATE TABLE tenants (
+  id VARCHAR(63) PRIMARY KEY
+);
+CREATE TABLE event_receipts (
+  id VARCHAR(64) PRIMARY KEY,
+  tenant_id VARCHAR(63) NOT NULL REFERENCES tenants(id),
+  event_id VARCHAR(63) NOT NULL,
+  event_name VARCHAR(63) NOT NULL,
+  source VARCHAR(63) NOT NULL,
+  received_at BIGINT NOT NULL,
+  matched_jobs INTEGER NOT NULL,
+  triggered_jobs INTEGER NOT NULL,
+  skipped_jobs INTEGER NOT NULL,
+  UNIQUE(tenant_id,event_id)
+);
+CREATE INDEX event_receipts_history ON event_receipts(tenant_id,received_at);
 CREATE TABLE schedules (
   id VARCHAR(128) PRIMARY KEY,
-  cron VARCHAR(256) NOT NULL,
+  cron VARCHAR(256),
   zone_id VARCHAR(128) NOT NULL,
   policy VARCHAR(16) NOT NULL,
   catch_up_limit INTEGER NOT NULL,
@@ -13,20 +29,21 @@ CREATE TABLE schedules (
   calendar_id VARCHAR(128),
   calendar_rule VARCHAR(32),
   settings VARCHAR(512),
-  calendar_set_version BIGINT
+  calendar_set_version BIGINT,
+  event_name VARCHAR(63)
 );
 CREATE INDEX schedules_due ON schedules(paused,next_fire);
+CREATE INDEX schedules_event_name ON schedules(event_name);
 CREATE TABLE fires (
   id VARCHAR(64) PRIMARY KEY,
   schedule_id VARCHAR(128) NOT NULL REFERENCES schedules(id),
   scheduled_at BIGINT NOT NULL,
   recorded_at BIGINT NOT NULL,
-  kind VARCHAR(16) NOT NULL
+  kind VARCHAR(16) NOT NULL,
+  event_receipt_id VARCHAR(64) REFERENCES event_receipts(id)
 );
 CREATE INDEX fires_schedule ON fires(schedule_id,scheduled_at);
-CREATE TABLE tenants (
-  id VARCHAR(63) PRIMARY KEY
-);
+CREATE INDEX fires_event_receipt ON fires(event_receipt_id);
 CREATE TABLE execution_groups (
   tenant_id VARCHAR(63) NOT NULL,
   group_id VARCHAR(63) NOT NULL,

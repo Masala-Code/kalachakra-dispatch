@@ -131,21 +131,22 @@ public final class JdbcStore implements ScheduleRepository {
     }
 
     private MapSqlParameterSource parameters(Schedule x) {
-        return new MapSqlParameterSource().addValue("id",x.id()).addValue("cron",x.cron())
+        return new MapSqlParameterSource().addValue("id",x.id()).addValue("cron",x.cron(),Types.VARCHAR)
             .addValue("zone",x.zone().getId()).addValue("policy",x.policy().name())
             .addValue("catchUp",x.catchUpLimit()).addValue("paused",x.paused()?1:0)
             .addValue("nextFire",x.nextFire().toEpochMilli()).addValue("version",x.version())
             .addValue("calendarId",x.calendarId(),Types.VARCHAR)
             .addValue("rule",x.calendarRule()==null?null:x.calendarRule().name(),Types.VARCHAR)
             .addValue("settings",x.settings().encode())
-            .addValue("setVersion",x.calendarComposition()==null?null:x.version(),Types.BIGINT);
+            .addValue("setVersion",x.calendarComposition()==null?null:x.version(),Types.BIGINT)
+            .addValue("eventName",x.settings().eventName(),Types.VARCHAR);
     }
     public void insert(Schedule x) { insert(x,s -> {}); }
     public void insert(Schedule x, InsertHook hook) {
         transactions.executeWithoutResult(status -> {
             named.update("""
-                INSERT INTO schedules(id,cron,zone_id,policy,catch_up_limit,paused,next_fire,version,calendar_id,calendar_rule,settings,calendar_set_version)
-                VALUES(:id,:cron,:zone,:policy,:catchUp,:paused,:nextFire,:version,:calendarId,:rule,:settings,:setVersion)
+                INSERT INTO schedules(id,cron,zone_id,policy,catch_up_limit,paused,next_fire,version,calendar_id,calendar_rule,settings,calendar_set_version,event_name)
+                VALUES(:id,:cron,:zone,:policy,:catchUp,:paused,:nextFire,:version,:calendarId,:rule,:settings,:setVersion,:eventName)
                 """, parameters(x));
             if (x.calendarComposition()!=null) writeCalendarMembers(x);
             hook.persist(x);
@@ -195,8 +196,12 @@ public final class JdbcStore implements ScheduleRepository {
         return hydrate(jdbc.query("SELECT * FROM schedules ORDER BY id",this::read));
     }
     public List<Schedule> waitingFixedDelay() {
-        return hydrate(jdbc.query("SELECT * FROM schedules WHERE next_fire=?",this::read,ScheduleSettings.NEVER.toEpochMilli()))
+        return hydrate(jdbc.query("SELECT * FROM schedules WHERE next_fire=? AND event_name IS NULL",this::read,ScheduleSettings.NEVER.toEpochMilli()))
             .stream().filter(s -> s.settings().waitingFire()!=null).toList();
+    }
+    public List<Schedule> eventSchedules(String tenant,String eventName,int limit) {
+        return hydrate(jdbc.query("SELECT s.* FROM schedules s JOIN jobs j ON j.schedule_id=s.id WHERE j.tenant_id=? AND s.event_name=? ORDER BY s.id",
+            ps->{ps.setString(1,tenant);ps.setString(2,eventName);ps.setMaxRows(limit);},this::read));
     }
     public List<Schedule> due(Instant now,int limit) {
         if (limit < 0) throw new IllegalArgumentException("Negative row limit");
@@ -214,14 +219,14 @@ public final class JdbcStore implements ScheduleRepository {
             int count = named.update("""
                 UPDATE schedules SET cron=:cron,zone_id=:zone,policy=:policy,catch_up_limit=:catchUp,
                 paused=:paused,next_fire=:nextFire,version=:version,calendar_id=:calendarId,calendar_rule=:rule,
-                settings=:settings,calendar_set_version=CASE WHEN :changed=1 THEN :setVersion ELSE calendar_set_version END
+                settings=:settings,event_name=:eventName,calendar_set_version=CASE WHEN :changed=1 THEN :setVersion ELSE calendar_set_version END
                 WHERE id=:id AND version=:previous
                 """,parameters(after).addValue("changed",changed?1:0).addValue("previous",before.version()));
             if (count!=1) return false;
             if (changed && after.calendarComposition()!=null) writeCalendarMembers(after);
             var fireRows = new ArrayList<Object[]>();
-            for (var f : fires) fireRows.add(new Object[]{f.id(),f.scheduleId(),f.scheduledAt().toEpochMilli(),f.recordedAt().toEpochMilli(),f.kind().name()});
-            if (!fireRows.isEmpty()) jdbc.batchUpdate("INSERT INTO fires(id,schedule_id,scheduled_at,recorded_at,kind) VALUES(?,?,?,?,?)",fireRows);
+            for (var f : fires) fireRows.add(new Object[]{f.id(),f.scheduleId(),f.scheduledAt().toEpochMilli(),f.recordedAt().toEpochMilli(),f.kind().name(),varchar(f.eventReceiptId())});
+            if (!fireRows.isEmpty()) jdbc.batchUpdate("INSERT INTO fires(id,schedule_id,scheduled_at,recorded_at,kind,event_receipt_id) VALUES(?,?,?,?,?,?)",fireRows);
             for (var f : fires) fireHook.persist(f);
             var auditRows = new ArrayList<Object[]>();
             for (var a : audit) auditRows.add(new Object[]{a.id(),a.scheduleId(),a.from().toEpochMilli(),a.through().toEpochMilli(),a.observedAt().toEpochMilli(),a.action().name(),varchar(a.fireId())});
@@ -241,6 +246,6 @@ public final class JdbcStore implements ScheduleRepository {
     public List<Fire> fires(String id) {
         return jdbc.query("SELECT * FROM fires WHERE schedule_id=? ORDER BY scheduled_at,id",
             (r,n) -> new Fire(r.getString("id"),r.getString("schedule_id"),Instant.ofEpochMilli(r.getLong("scheduled_at")),
-                Instant.ofEpochMilli(r.getLong("recorded_at")),Fire.Kind.valueOf(r.getString("kind"))),id);
+                Instant.ofEpochMilli(r.getLong("recorded_at")),Fire.Kind.valueOf(r.getString("kind")),r.getString("event_receipt_id")),id);
     }
 }

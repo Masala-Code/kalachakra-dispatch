@@ -161,6 +161,7 @@ END $cleanup$;
             ("executions", "id IN (SELECT id FROM cleanup_executions)"),
             ("misfire_audit", "schedule_id IN (SELECT id FROM cleanup_schedules)"),
             ("fires", "schedule_id IN (SELECT id FROM cleanup_schedules)"),
+            ("event_receipts", "tenant_id IN (SELECT id FROM cleanup_tenants)"),
             ("schedule_calendar_members", "schedule_id IN (SELECT id FROM cleanup_schedules)"),
             ("jobs", "schedule_id IN (SELECT id FROM cleanup_schedules)"),
             ("schedules", "id IN (SELECT id FROM cleanup_schedules)"),

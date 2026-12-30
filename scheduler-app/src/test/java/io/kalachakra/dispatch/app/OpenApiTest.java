@@ -30,7 +30,7 @@ class OpenApiTest {
         try(var in=Objects.requireNonNull(getClass().getResourceAsStream("/api-catalog.json"))){catalog=mapper.readTree(in);}
         int operations=0;
         for(var path:paths)for(var method:List.of("get","post","put","delete","patch"))if(path.has(method))operations++;
-        assertEquals(41,operations);assertEquals(41,catalog.size());
+        assertEquals(44,operations);assertEquals(44,catalog.size());
         for(var item:catalog){
             String label=item.path("method").asText()+" "+item.path("path").asText();
             var op=paths.path(item.path("path").asText()).path(item.path("method").asText().toLowerCase(Locale.ROOT));
@@ -39,6 +39,7 @@ class OpenApiTest {
             assertTrue(op.path("responses").has(item.path("status").asText()),label);
             for(var error:item.path("errors"))assertTrue(op.path("responses").has(error.asText()),label);
             if(item.has("body"))assertFalse(op.path("requestBody").path("content").path("application/json").path("example").isMissingNode(),label);
+            if(item.path("eventSecurity").asBoolean())assertTrue(op.path("security").get(0).has("eventBearer"),label);
             if(item.path("security").asBoolean())assertTrue(op.path("security").get(0).has("tenantBearer"),label);
             if(item.has("multipart"))assertEquals("binary",op.path("requestBody").path("content").path("multipart/form-data").path("schema").path("properties").path("file").path("format").asText(),label);
             if(item.has("download"))assertEquals("binary",op.path("responses").path("200").path("content").path(item.path("download").path("type").asText()).path("schema").path("format").asText(),label);

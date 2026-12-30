@@ -1,6 +1,6 @@
 # REST API reference — Kalachakra Dispatch v0.22.0
 
-41 application REST operations (source build). Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
+44 application REST operations (source build). Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
 
 ## Preparation
 
@@ -52,7 +52,7 @@ curl -i "$BASE/api/tenants/finance/groups"
 
 `POST /api/tenants/{tenant}/jobs` — **201**; documented errors: 400, 409, 503
 
-Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional. `dispatchType` defaults to `MQ` (requires groupId and handler). `HTTP` requires `http` configuration rather than groupId or handler; see the [HTTP job example and defaults](HTTP-DISPATCH.md#register-and-trigger-an-http-job).
+Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional. `dispatchType` defaults to `MQ` (requires groupId and handler). `HTTP` requires `http` configuration rather than groupId or handler; see the [HTTP job example and defaults](HTTP-DISPATCH.md#register-and-trigger-an-http-job). For an event-only job, supply triggerType=EVENT and eventName instead of cron; omit recovery settings. See [Event triggers](EVENT-TRIGGERS.md#register-an-event-job).
 
 ```bash
 curl -i -X POST -H 'Content-Type: application/json' -d '{"id":"report","groupId":"linux","handler":"echo","payload":"hello","maxAttempts":3,"cron":"0 9 * * MON-FRI","zone":"Asia/Kolkata","policy":"FIRE_ONCE","catchUpLimit":5,"startPaused":false}' "$BASE/api/tenants/finance/jobs"
@@ -224,7 +224,7 @@ curl -i -X PUT -H 'Content-Type: application/json' -d '{"policy":"WAIT","concurr
 
 `PUT /api/tenants/{tenant}/jobs/{job}/trigger-type` — **200**; documented errors: 400, 404, 409, 503
 
-Replaces single trigger: CRON, ONCE, FIXED_RATE, FIXED_DELAY. UTC start; intervalMs 1000–31536000000 for rate/delay. ONCE uses 0; CRON null start and 0 interval.
+Replaces single trigger: CRON, ONCE, FIXED_RATE, FIXED_DELAY, EVENT. EVENT requires eventName and no start/interval. Use the schedule replacement PUT with a cron expression to revert. UTC start; intervalMs 1000–31536000000 for rate/delay. ONCE uses 0; CRON null start and 0 interval.
 
 ```bash
 curl -i -X PUT -H 'Content-Type: application/json' -d '{"type":"FIXED_RATE","start":"2027-01-04T03:30:00Z","intervalMs":3600000}' "$BASE/api/tenants/finance/jobs/report/trigger-type"
@@ -390,6 +390,38 @@ Returns validity ends on or before cutoff, including expired calendars; withinDa
 
 ```bash
 curl -i "$BASE/api/tenants/finance/calendars/expiry?withinDays=30"
+```
+
+## Event triggers (source build)
+
+Event routes use the separate tenant-scoped bearer secret configured under kalachakra.event-tokens, not the executor secret. See [Event triggers](EVENT-TRIGGERS.md).
+
+### Submit event
+
+`POST /api/tenants/{tenant}/events` — **202**; errors: 400, 401, 404, 409, 503.
+
+The receipt, fires, executions and outbox records commit atomically. Identical duplicate submissions return the prior receipt with duplicate=true. A conflicting name/source for the same ID returns 409.
+
+```bash
+curl -i -X POST -H "Authorization: Bearer $FINANCE_EVENT_TOKEN" -H 'Content-Type: application/json' -d '{"eventId":"FILE-001","eventName":"DAILY_FILE_RECEIVED","source":"file-transfer"}' "$BASE/api/tenants/finance/events"
+```
+
+### List event receipts
+
+`GET /api/tenants/{tenant}/events?limit=100` — **200**; errors: 400, 401, 404, 503. Limit 1–1000.
+
+```bash
+curl -i -H "Authorization: Bearer $FINANCE_EVENT_TOKEN" "$BASE/api/tenants/finance/events?limit=100"
+```
+
+### Get event details
+
+`GET /api/tenants/{tenant}/events/{eventId}` — **200**; errors: 400, 401, 404, 503.
+
+Returns receipt and associated execution IDs, schedules, dispatch type and current status.
+
+```bash
+curl -i -H "Authorization: Bearer $FINANCE_EVENT_TOKEN" "$BASE/api/tenants/finance/events/FILE-001"
 ```
 
 ## Executor callbacks

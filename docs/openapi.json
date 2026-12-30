@@ -205,7 +205,7 @@
           "Scheduling policies and forecast"
         ],
         "summary": "Set trigger type",
-        "description": "Replaces single trigger: CRON, ONCE, FIXED_RATE, FIXED_DELAY. UTC start; intervalMs 1000\u201331536000000 for rate/delay. ONCE uses 0; CRON null start and 0 interval.",
+        "description": "Replaces single trigger: CRON, ONCE, FIXED_RATE, FIXED_DELAY. UTC start; intervalMs 1000\u201331536000000 for rate/delay. ONCE uses 0; CRON null start and 0 interval. EVENT requires eventName, no start or interval; use schedule replacement to return to cron.",
         "operationId": "triggerType",
         "parameters": [
           {
@@ -639,7 +639,7 @@
           "Tenant and job management"
         ],
         "summary": "Create job and schedule",
-        "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1\u201310; catchUpLimit 1\u20131000; startPaused optional. dispatchType defaults to MQ; HTTP uses http settings without groupId or handler. See HTTP dispatch guide.",
+        "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1\u201310; catchUpLimit 1\u20131000; startPaused optional. dispatchType defaults to MQ; HTTP uses http settings without groupId or handler. See HTTP dispatch guide. For EVENT, supply triggerType=EVENT and eventName instead of cron; omit misfire settings.",
         "operationId": "job",
         "parameters": [
           {
@@ -1305,6 +1305,135 @@
         ]
       }
     },
+    "/api/tenants/{tenant}/events": {
+      "get": {
+        "tags": [
+          "Event triggers"
+        ],
+        "summary": "List event receipts",
+        "description": "Tenant-scoped receipt history, including matching, triggered and skipped job counts.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventReceipt"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Missing or incorrect tenant bearer token"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        },
+        "security": [
+          {
+            "eventBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Event triggers"
+        ],
+        "summary": "Submit event",
+        "description": "Atomically record a tenant notification and create eligible fires/executions/outbox. Duplicate ID with same name/source returns the existing receipt. Maximum 1000 matching jobs.",
+        "operationId": "submit",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventRequest"
+              },
+              "example": {
+                "eventId": "FILE-001",
+                "eventName": "DAILY_FILE_RECEIVED",
+                "source": "file-transfer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Missing or incorrect tenant bearer token"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Event ID conflict or schedule version changed"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        },
+        "security": [
+          {
+            "eventBearer": []
+          }
+        ]
+      }
+    },
     "/api/tenants/{tenant}/calendars": {
       "get": {
         "tags": [
@@ -1312,7 +1441,7 @@
         ],
         "summary": "List calendars",
         "description": "Returns all tenant calendar revisions.",
-        "operationId": "list",
+        "operationId": "list_1",
         "parameters": [
           {
             "name": "tenant",
@@ -2086,6 +2215,65 @@
         }
       }
     },
+    "/api/tenants/{tenant}/events/{eventId}": {
+      "get": {
+        "tags": [
+          "Event triggers"
+        ],
+        "summary": "Get event details",
+        "description": "Return committed receipt and associated execution IDs, modes and current outcomes.",
+        "operationId": "get_1",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "FILE-001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Missing or incorrect tenant bearer token"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        },
+        "security": [
+          {
+            "eventBearer": []
+          }
+        ]
+      }
+    },
     "/api/tenants/{tenant}/calendars/{calendar}": {
       "get": {
         "tags": [
@@ -2605,7 +2793,8 @@
               "CRON",
               "ONCE",
               "FIXED_RATE",
-              "FIXED_DELAY"
+              "FIXED_DELAY",
+              "EVENT"
             ]
           },
           "anchor": {
@@ -2622,6 +2811,9 @@
           "maxLatenessMs": {
             "type": "integer",
             "format": "int64"
+          },
+          "eventName": {
+            "type": "string"
           }
         }
       },
@@ -2647,7 +2839,8 @@
               "CRON",
               "ONCE",
               "FIXED_RATE",
-              "FIXED_DELAY"
+              "FIXED_DELAY",
+              "EVENT"
             ]
           },
           "start": {
@@ -2657,6 +2850,9 @@
           "intervalMs": {
             "type": "integer",
             "format": "int64"
+          },
+          "eventName": {
+            "type": "string"
           }
         }
       },
@@ -2836,6 +3032,19 @@
           },
           "http": {
             "$ref": "#/components/schemas/HttpDispatchRequest"
+          },
+          "triggerType": {
+            "type": "string",
+            "enum": [
+              "CRON",
+              "ONCE",
+              "FIXED_RATE",
+              "FIXED_DELAY",
+              "EVENT"
+            ]
+          },
+          "eventName": {
+            "type": "string"
           }
         }
       },
@@ -2862,8 +3071,12 @@
               "SCHEDULED",
               "MISFIRE",
               "MANUAL",
-              "HELD"
+              "HELD",
+              "EVENT"
             ]
+          },
+          "eventReceiptId": {
+            "type": "string"
           }
         }
       },
@@ -2987,6 +3200,67 @@
           },
           "groupId": {
             "type": "string"
+          }
+        }
+      },
+      "EventRequest": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "EventReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "matchedJobs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "triggeredJobs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skippedJobs": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "EventResult": {
+        "type": "object",
+        "properties": {
+          "receipt": {
+            "$ref": "#/components/schemas/EventReceipt"
+          },
+          "duplicate": {
+            "type": "boolean"
           }
         }
       },
@@ -3423,6 +3697,41 @@
           }
         }
       },
+      "EventDetails": {
+        "type": "object",
+        "properties": {
+          "receipt": {
+            "$ref": "#/components/schemas/EventReceipt"
+          },
+          "executions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventExecution"
+            }
+          }
+        }
+      },
+      "EventExecution": {
+        "type": "object",
+        "properties": {
+          "executionId": {
+            "type": "string"
+          },
+          "scheduleId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "dispatchType": {
+            "type": "string",
+            "enum": [
+              "MQ",
+              "HTTP"
+            ]
+          }
+        }
+      },
       "PreviewDay": {
         "type": "object",
         "properties": {
@@ -3506,6 +3815,11 @@
       "tenantBearer": {
         "type": "http",
         "description": "Tenant executor secret configured on the server; not the execution claim token.",
+        "scheme": "bearer"
+      },
+      "eventBearer": {
+        "type": "http",
+        "description": "Tenant event producer secret (kalachakra.event-tokens); separate from executor credentials.",
         "scheme": "bearer"
       }
     }

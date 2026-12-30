@@ -18,6 +18,8 @@ They do not access the scheduler database. HTTP jobs are acquired by the indepen
 
 ```mermaid
 flowchart LR
+  E[External event producer] --> EV[Event API]
+  EV --> DB
   API[Management / Calendar APIs] --> DB[(Shared database)]
   SL[SchedulerLifecycle] --> SC[SchedulerCycle / Scheduler]
   SC --> DB
@@ -142,6 +144,7 @@ group-level concurrency or priority is implemented.
 | CRON | Next eligible five-field UNIX cron time | Recovery policy handles overdue times. |
 | ONCE | No further recurring fire after its one opportunity is consumed or skipped | Misfire policy applies to that opportunity. |
 | FIXED_RATE | Anchored elapsed interval, independent of completion | Recovery can catch up multiple overdue slots. |
+| EVENT | Wait for next named tenant event | No time-based misfire; producer retries if ingress unavailable. |
 | FIXED_DELAY | Terminal timestamp + interval, then eligible time | At most one recurring occurrence outstanding; runtime reconciles terminal records after restart. RETRY is not terminal. |
 
 For FIXED_DELAY, the persisted nextFire is a far-future sentinel while waiting
@@ -151,9 +154,12 @@ Manually triggered work does not satisfy the fixed-delay waiting condition.
 Calendar and window constraints also apply to non-cron triggers. All intervals
 are in milliseconds; FIXED_RATE and FIXED_DELAY accept 1,000–31,536,000,000.
 ONCE uses a specified UTC instant and interval 0; CRON uses a null start and
-interval 0. Each job has exactly one trigger. Initial job creation requires a
-cron expression; use the trigger-type API to replace it. The ordinary schedule
+interval 0. Each job has exactly one trigger. Initial job creation accepts a cron expression or EVENT with eventName and no cron; use the trigger-type API to replace the time or event trigger. The ordinary schedule
 PUT resets the trigger to CRON.
+
+### Event receipt and recovery
+
+EVENT does not run on the clock scheduler loop. Authenticated requests durably record a receipt and atomically fire all matching eligible jobs (maximum 1,000). Identical retries never repeat a committed firing. Paused or calendar-excluded jobs are counted as skipped and are not replayed. Existing window and overlap policies apply at execution acquisition. API or database outage requires the producer to retain/retry the same event ID; dispatcher outage leaves work safely in the outbox. See [event triggers](EVENT-TRIGGERS.md).
 
 ## 4. User actions, calendars and execution windows
 
@@ -348,6 +354,7 @@ and SENDING work as well as READY, rather than only immediately publishable rows
 | Original scheduled time and actual recording time | FIRES |
 | Recovery reason and audit interval | MISFIRE_AUDIT |
 | Dispatch state and publishing attempts | EVENT_OUTBOX |
+| Event receipt and matching/firing/skip counts | EVENT_RECEIPTS |
 | Business execution and lease status | EXECUTIONS |
 | Individual attempts and outcomes | EXECUTION_ATTEMPTS |
 | Calendar eligibility and revision assignment | BUSINESS_CALENDARS, CALENDAR_DATES, SCHEDULE_CALENDAR_MEMBERS |

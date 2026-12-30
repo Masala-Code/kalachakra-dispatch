@@ -153,7 +153,7 @@ a clone first; Oracle/H2 DDL can commit implicitly.
 - [Oracle upgrade](../scheduler-persistence/src/main/resources/db/upgrade-http/oracle.sql)
 - [H2 upgrade](../scheduler-persistence/src/main/resources/db/upgrade-http/h2.sql)
 
-Existing jobs/executions/outbox records default to MQ. Mixed-version rolling
+Existing jobs/executions/outbox records default to MQ. For the current main source build, also apply the subsequent [event upgrade](EVENT-TRIGGERS.md#data-model-and-upgrade) if it has not already been applied. Mixed-version rolling
 upgrades are not supported. These native upgrade scripts need validation in the
 target database before production use. No additional tables are required.
 

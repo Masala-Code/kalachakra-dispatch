@@ -31,7 +31,7 @@ public class ManagementApi {
     public ManagementApi(PlatformStore db){this.db=db;}
     record TenantRequest(String id){}
     record GroupRequest(String id){}
-    record JobRequest(String id,String groupId,String handler,String payload,int maxAttempts,String cron,String zone,Schedule.MisfirePolicy policy,int catchUpLimit,Boolean startPaused,DispatchType dispatchType,HttpDispatchRequest http){}
+    record JobRequest(String id,String groupId,String handler,String payload,int maxAttempts,String cron,String zone,Schedule.MisfirePolicy policy,Integer catchUpLimit,Boolean startPaused,DispatchType dispatchType,HttpDispatchRequest http,ScheduleSettings.Trigger triggerType,String eventName){}
     record HttpDispatchRequest(String url,String method,Integer timeoutSeconds,String authenticationRef,
                                Boolean idempotent,Integer callbackTimeoutSeconds){
         HttpDispatch domain(){
@@ -89,10 +89,10 @@ public class ManagementApi {
     public Schedule overlap(@PathVariable("tenant") String tenant,@PathVariable("job") String job,@RequestBody OverlapRequest req){
         return db.scheduler.setOverlap(PlatformStore.scheduleId(tenant,job),req.policy(),req.concurrency());
     }
-    record TriggerRequest(ScheduleSettings.Trigger type,Instant start,long intervalMs){}
+    record TriggerRequest(ScheduleSettings.Trigger type,Instant start,Long intervalMs,String eventName){}
     @PutMapping("/{tenant}/jobs/{job}/trigger-type")
     public Schedule triggerType(@PathVariable("tenant") String tenant,@PathVariable("job") String job,@RequestBody TriggerRequest req){
-        return db.scheduler.setTrigger(PlatformStore.scheduleId(tenant,job),req.type(),req.start(),req.intervalMs());
+        return db.scheduler.setTrigger(PlatformStore.scheduleId(tenant,job),req.type(),req.start(),req.intervalMs()==null?0:req.intervalMs(),req.eventName());
     }
     @GetMapping("/{tenant}/jobs/{job}/misfires")
     public List<MisfireAudit> misfires(@PathVariable("tenant") String tenant,@PathVariable("job") String job,@RequestParam(name="limit",defaultValue="100") int limit){
@@ -121,8 +121,16 @@ public class ManagementApi {
     public List<PlatformStore.Group> groups(@PathVariable("tenant") String tenant){return db.groups(tenant);}
     @PostMapping("/{tenant}/jobs") @ResponseStatus(HttpStatus.CREATED)
     public Schedule job(@PathVariable("tenant") String tenant,@RequestBody JobRequest req){
+        boolean event=req.triggerType()==ScheduleSettings.Trigger.EVENT;
+        if(event){
+            PlatformStore.identifier(req.eventName());
+            if(req.cron()!=null)throw new IllegalArgumentException("EVENT does not accept cron");
+            if(req.policy()!=null&&req.policy()!=Schedule.MisfirePolicy.SKIP||req.catchUpLimit()!=null&&req.catchUpLimit()!=1)
+                throw new IllegalArgumentException("EVENT does not support misfire recovery");
+        }else if(req.eventName()!=null||req.triggerType()!=null&&req.triggerType()!=ScheduleSettings.Trigger.CRON)
+            throw new IllegalArgumentException("Create CRON or EVENT; use trigger-type to replace time trigger");
         return db.createJob(new PlatformStore.Job(tenant,req.id(),req.groupId(),req.handler(),req.payload(),req.maxAttempts(),req.dispatchType(),req.http()==null?null:req.http().domain()),
-            req.cron(),ZoneId.of(req.zone()),req.policy(),req.catchUpLimit(),Boolean.TRUE.equals(req.startPaused()));
+            req.cron(),ZoneId.of(req.zone()),event?Schedule.MisfirePolicy.SKIP:req.policy(),event?1:Objects.requireNonNull(req.catchUpLimit()),Boolean.TRUE.equals(req.startPaused()),req.eventName());
     }
     @GetMapping("/{tenant}/jobs")
     public List<Schedule> jobs(@PathVariable("tenant") String tenant){return db.jobs(tenant);}

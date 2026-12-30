@@ -64,6 +64,7 @@ through an authenticated, language-independent execution API.
 
 - **UNIX Cron Styled scheduling:** five-field expressions with business calendars, time
   zones, recovery and forecasting.
+- **Event-driven scheduling (source build):** Tenant-authenticated named events trigger registered jobs through the same transactional outbox; one trigger per job, duplicate-event prevention and no extra infrastructure. See [Event triggers](docs/EVENT-TRIGGERS.md).
 - **Transactional outbox:** the scheduling decision and dispatch intent are
   committed atomically. An unavailable broker does not prevent due occurrences
   being persisted while the database is healthy. Publishing resumes after
@@ -117,6 +118,8 @@ authorizes and executes them. For examples, see [enterprise use cases](docs/ENTE
 
 ```mermaid
 flowchart TD
+  E[External event producer] --> EA[Event REST API]
+  EA --> DB
   SL[SchedulerLifecycle] --> DB[(Schedules / Fires / Executions / Outbox)]
   DB -->|MQ| MP[OutboxPublisherLifecycle]
   DB -->|HTTP| HD[HttpDispatcherLifecycle]
@@ -340,7 +343,7 @@ Swagger UI and spec are enabled by default for local development. Set
 intentionally expose both behind authenticated access. Do not publish management
 endpoints or real tenant tokens. Swagger documentation is not an authentication layer.
 
-**Documentation:** [API reference with 41 examples](docs/API-REFERENCE.md) ·
+**Documentation:** [API reference with 44 examples](docs/API-REFERENCE.md) ·
 [High-level architecture and key module design](docs/ARCHITECTURE.md) ·
 [Broker configuration and operational guide](docs/BROKER.md).
 
@@ -360,9 +363,9 @@ tenant routing permissions and management endpoint access before remote exposure
 
 ## Database schema — fresh installation
 
-All 13 tables, columns, primary keys, foreign keys, unique indexes and other indexes
+All 14 tables, columns, primary keys, foreign keys, unique indexes and other indexes
 are defined directly in the initial schema. No migration statements or seed data
-updates are needed for fresh installations. Existing original 0.22.0 databases require the separate [HTTP schema upgrade](docs/HTTP-DISPATCH.md#existing-installations) before starting this source build. H2 uses the complete same standalone SQL resource through
+updates are needed for fresh installations. Existing original 0.22.0 databases require the [HTTP schema upgrade](docs/HTTP-DISPATCH.md#existing-installations), then the [event schema upgrade](docs/EVENT-TRIGGERS.md#data-model-and-upgrade). HTTP-enabled installations require only the event upgrade. H2 uses the complete same standalone SQL resource through
 `JdbcStore.initialize()`; it may initialize an already-created matching schema without
 changing it. PostgreSQL and Oracle scripts are intended to be run once on an empty
 dedicated schema.
@@ -400,6 +403,7 @@ Hikari pool size is `DB_POOL_SIZE` (default 16).
 | EXECUTIONS | Current execution state and fenced claim |
 | EXECUTION_ATTEMPTS | Individual run attempt history |
 | EVENT_OUTBOX | Reliable at-least-once publishing |
+| EVENT_RECEIPTS | Tenant event history, deduplication and fan-out counts |
 | EXECUTORS | Optional worker heartbeat registry |
 | MISFIRE_AUDIT | Missed occurrence / release or drop history |
 
@@ -408,7 +412,7 @@ Hikari pool size is `DB_POOL_SIZE` (default 16).
 - Five-field UNIX cron with day-of-month/day-of-week OR semantics when both are
   restricted, ranges, lists, steps and names. No Quartz extensions.
 - Time zones and DST: skip gaps; earlier offset on repeated local time.
-- Trigger types CRON, ONCE, FIXED_RATE, FIXED_DELAY (one per job).
+- Trigger types CRON, ONCE, FIXED_RATE, FIXED_DELAY and EVENT (one per job; EVENT in source builds).
 - Pause/resume and manual triggering. Ad-hoc triggers do not move recurring
   schedule and bypass calendar rules; execution windows still apply on claim.
 - SKIP, FIRE_ONCE, bounded CATCH_UP, HOLD with recovery audit and release/drop.
@@ -417,7 +421,7 @@ Hikari pool size is `DB_POOL_SIZE` (default 16).
   revision-impact and expiry checks, preceding/following business day and fiscal
   rules, multiple calendars with AND/OR/exclusions.
 - Forecast single job or tenant, read-only, with fixed-delay forecasting limited to
-  the next known occurrence. Durable execution history and retry attempt history.
+  the next known occurrence; EVENT reports WAITING_FOR_EVENT. Durable execution history and retry attempt history.
 - Active-active scheduling acquisition and outbox publisher leasing; no broker
   dependency during schedule configuration and database fire creation.
 
@@ -440,10 +444,11 @@ These local measurements are not a production SLA or a job-execution benchmark.
 | [ENTERPRISE_USE_CASES.md](docs/ENTERPRISE_USE_CASES.md) | Enterprise workload examples |
 | [CYBER_HYGIENE.md](docs/CYBER_HYGIENE.md) | Security boundaries, benefits and deployment responsibilities |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | High-level architecture, key modules and state transitions |
-| [API-REFERENCE.md](docs/API-REFERENCE.md) | All 41 REST operations and curl examples |
+| [API-REFERENCE.md](docs/API-REFERENCE.md) | All 44 REST operations and curl examples |
 | [openapi.json](docs/openapi.json) | Portable OpenAPI definition |
 | [CALENDARS.md](docs/CALENDARS.md) | JSON/CSV/XLSX calendar definitions, revisions and assignments |
 | [COMPOSITION-AND-FORECAST.md](docs/COMPOSITION-AND-FORECAST.md) | Multiple calendars and forecast |
+| [EVENT-TRIGGERS.md](docs/EVENT-TRIGGERS.md) | Event REST API, tenant authentication, idempotency, behaviour and schema upgrade |
 | [HTTP-DISPATCH.md](docs/HTTP-DISPATCH.md) | HTTP jobs, outcome semantics, configuration, retries and upgrades |
 | [EXECUTION-API.md](docs/EXECUTION-API.md) | Tenant executor configuration, protocol and result reporting |
 | [BROKER.md](docs/BROKER.md) | Queue topology, RabbitMQ configuration and retry/DLQ |
@@ -466,7 +471,7 @@ version. The outbox and broker are at-least-once; tenant handlers must use an
 execution ID as an idempotency key for external effects. A lease can expire
 while old work continues, so lease fencing protects database outcomes, not
 external business side effects. Execution APIs are tenant-scoped and require
-a configured bearer token. Management APIs are intentionally local-only
+a configured bearer token. Event REST APIs use a separate tenant event token. Management APIs are intentionally local-only
 unless secured by deployment infrastructure. No resource management,
 priority or centralized retry scheduling. The reference executor uses a durable
 per-group RabbitMQ delay queue; quorum mode uses at-least-once dead-lettering.

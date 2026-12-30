@@ -19,6 +19,7 @@ server, additional database table or dependency on a cloud logging product.
 | scheduler-core | Schedule/policy changes, manual trigger, committed misfire recovery; fire, contention and forecasts on demand | INFO; DEBUG for per-fire and read-only diagnostics |
 | scheduler-persistence | Schema initialization, tenant/group/job creation, calendar revisions, held release/drop, worker registration, lease expiry and accepted completion (including replay); transaction and claim details | INFO/WARN; DEBUG for persistence detail |
 | scheduler-runtime | Non-empty scheduler and successful dispatch batch summaries, publish retries and lost publisher claims | INFO/WARN; DEBUG for individual sends/repeated failures |
+| Event API / PlatformStore | Auth rejection, committed event receipt counts, duplicate status, database failures; never bearer secrets | INFO/WARN/ERROR |
 | scheduler-runtime (HTTP) | HTTP acceptance, execution outcomes and lost claims; execution IDs and attempts without response bodies or credentials | INFO/WARN |
 | dispatch-transport | Broker adapter lifecycle, topology, listeners, confirmed DLQ transfer; confirms, ACK/retry/requeue details and unsettled deliveries | INFO/WARN; DEBUG for message-level transport |
 | scheduler-app | Service roles, lifecycle, polling failure/recovery, calendar import, handled API errors, rejected auth/claims | INFO/WARN/ERROR; DEBUG for expected invalid/conflicting requests |
