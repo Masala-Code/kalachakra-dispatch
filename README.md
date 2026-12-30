@@ -101,14 +101,11 @@ through an authenticated, language-independent execution API.
   Duplicate delivery remains possible; tenant handlers must be idempotent.
 - **Focused infrastructure:** Java, a relational database and RabbitMQ for
   dispatch; local scheduler/API development needs only the JVM and embedded H2.
+- **Job Dispatch:** Choose `MQ` (default) or `HTTP` when defining a job. The same scheduler and transactional outbox serve both paths. An independent HTTP dispatcher invokes tenant-approved microservice endpoints without RabbitMQ or a tenant executor, tracks success/failure and supports authenticated asynchronous completion. Existing MQ jobs work as before. See the [HTTP dispatch guide](docs/HTTP-DISPATCH.md) for configuration, examples and existing database upgrades. This feature is available from source on main; the published v0.22.0 binary remains unchanged.
 
 These are design properties, not performance or availability benchmarks.
 Production scaling and external database/HA validation remain outstanding;
 see [verification results](verification/RESULTS.md).
-
-## Direct HTTP dispatch (source build)
-
-Choose `MQ` (default) or `HTTP` when defining a job. The same scheduler and transactional outbox serve both paths. An independent HTTP dispatcher invokes tenant-approved microservice endpoints without RabbitMQ or a tenant executor, tracks success/failure and supports authenticated asynchronous completion. Existing MQ jobs work as before. See the [HTTP dispatch guide](docs/HTTP-DISPATCH.md) for configuration, examples and existing database upgrades. This feature is available from source on main; the published v0.22.0 binary remains unchanged.
 
 ## Enterprise use cases
 
