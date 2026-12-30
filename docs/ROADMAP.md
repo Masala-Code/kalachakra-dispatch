@@ -13,8 +13,8 @@ change based on design assessments, practical requirements and feedback.
 | Capability | Priority | Status | Focus |
 |---|---|---|---|
 | Deadline Alerts Implementation and Tracking | P1 | Under Design | Tenant/job-owner-defined completion deadlines; detect and alert on overdue executions, including those not started or still running, and retain deadline history. |
-| Job dependency management | P1 | Under Design | Outcome-based job dependencies, occurrence matching, circular dependency detection and durable dependency waiting; no workflow orchestration. |
-| Web-based management console | P2 | Planned | Tenant and job management, calendars, schedules, execution history, forecasts and operational visibility. |
+| Job dependency management | P1 | Accepted | Outcome-based job dependencies, occurrence matching, circular dependency detection and durable dependency waiting; no workflow orchestration. |
+| Web-based management console | P2 | Accepted | Tenant and job management, calendars, schedules, execution history, forecasts and operational visibility. |
 | Extended performance and resilience testing | P3 | Planned | Deployment-driven capacity, sustained load and failure-recovery validation beyond the existing local benchmark. |
 | Advanced operational metrics | — | Under Consideration | Assess additional metrics that offer meaningful operational value beyond existing logs, health and metrics endpoints. |
 
