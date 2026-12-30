@@ -118,8 +118,6 @@ authorizes and executes them. For examples, see [enterprise use cases](docs/ENTE
 - Spring AMQP confirmed publishing, cached channels and push consumers. Independent tenant/group RabbitMQ execution, retry and dead-letter queues. Chronological acquisition and outbox publishing; no central priority or execution-group capacity limit.
 - Tenant workers manage threads, resources and retry decisions; the scheduler records execution attempts. Optional job-level overlap and execution-window constraints are still enforced on claim.
 - Worker uses a tenant-authenticated execution API; **no scheduler database credentials**. Independent reference executor is optional.
-- Calendar interface BusinessCalendar, implementations SingleBusinessCalendar and CompositeBusinessCalendar, configuration CalendarComposition.
-- Core independent of Spring and JDBC; SLF4J logging facade only. Deployment on JVMs or containers, using existing database and RabbitMQ infrastructure.
 
 ```
  SchedulerLifecycle                 OutboxPublisherLifecycle
