@@ -28,10 +28,6 @@ For security vulnerability reporting, please follow the [security policy](SECURI
 [Roadmap](docs/ROADMAP.md) ·
 [Download v0.22.0](https://github.com/Masala-Code/kalachakra-dispatch/releases/tag/v0.22.0)
 
-## Direct HTTP dispatch (source build)
-
-Choose `MQ` (default) or `HTTP` when defining a job. The same scheduler and transactional outbox serve both paths. An independent HTTP dispatcher invokes tenant-approved microservice endpoints without RabbitMQ or a tenant executor, tracks success/failure and supports authenticated asynchronous completion. Existing MQ jobs work as before. See the [HTTP dispatch guide](docs/HTTP-DISPATCH.md) for configuration, examples and existing database upgrades. This feature is available from source on main; the published v0.22.0 binary remains unchanged.
-
 ## Get started in five minutes
 
 Java 21 and curl are all you need for the local scheduling demo:
@@ -109,6 +105,10 @@ through an authenticated, language-independent execution API.
 These are design properties, not performance or availability benchmarks.
 Production scaling and external database/HA validation remain outstanding;
 see [verification results](verification/RESULTS.md).
+
+## Direct HTTP dispatch (source build)
+
+Choose `MQ` (default) or `HTTP` when defining a job. The same scheduler and transactional outbox serve both paths. An independent HTTP dispatcher invokes tenant-approved microservice endpoints without RabbitMQ or a tenant executor, tracks success/failure and supports authenticated asynchronous completion. Existing MQ jobs work as before. See the [HTTP dispatch guide](docs/HTTP-DISPATCH.md) for configuration, examples and existing database upgrades. This feature is available from source on main; the published v0.22.0 binary remains unchanged.
 
 ## Enterprise use cases
 
