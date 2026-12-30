@@ -6,7 +6,7 @@
   <url>https://github.com/Masala-Code/kalachakra-dispatch</url>
   <licenses><license><name>Apache License, Version 2.0</name><url>https://www.apache.org/licenses/LICENSE-2.0</url><distribution>repo</distribution></license></licenses>
   <scm><url>https://github.com/Masala-Code/kalachakra-dispatch</url><connection>scm:git:https://github.com/Masala-Code/kalachakra-dispatch.git</connection></scm>
-  <modules><module>dispatch-transport</module><module>tenant-executor</module><module>scheduler-core</module><module>scheduler-persistence</module><module>scheduler-runtime</module><module>scheduler-app</module></modules>
+  <modules><module>dispatch-transport</module><module>tenant-executor</module><module>scheduler-core</module><module>dispatch-http</module><module>scheduler-persistence</module><module>scheduler-runtime</module><module>scheduler-app</module></modules>
   <properties><maven.compiler.release>21</maven.compiler.release><maven.compiler.parameters>true</maven.compiler.parameters><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><spring-boot.version>4.2.1</spring-boot.version></properties>
   <dependencyManagement><dependencies>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-dependencies</artifactId><version>${spring-boot.version}</version><type>pom</type><scope>import</scope></dependency>

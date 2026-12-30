@@ -48,4 +48,16 @@ class ManagementApiTest {
         mvc.perform(get("/api/tenants/finance/jobs/report/misfires")).andExpect(status().isOk());
         mvc.perform(get("/api/tenants/risk/jobs/report")).andExpect(status().isNotFound());
     }
+    @Test void httpJobRegistrationWithoutGroupAndMetadata()throws Exception{
+        mvc.perform(post("/api/tenants").contentType("application/json").content("{\"id\":\"http-tenant\"}")).andExpect(status().isCreated());
+        mvc.perform(post("/api/tenants/http-tenant/jobs").contentType("application/json").content("""
+            {"id":"webhook","dispatchType":"HTTP","http":{"url":"https://example.org/task","method":"POST","timeoutSeconds":10},
+             "cron":"0 9 * * *","zone":"UTC","policy":"FIRE_ONCE","catchUpLimit":1,"maxAttempts":1}
+            """)).andExpect(status().isCreated());
+        mvc.perform(get("/api/tenants/http-tenant/jobs/webhook/dispatch")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.dispatchType").value("HTTP")).andExpect(jsonPath("$.http.timeoutSeconds").value(10));
+        mvc.perform(post("/api/tenants/http-tenant/jobs/webhook/trigger")).andExpect(status().isAccepted());
+        mvc.perform(get("/api/tenants/http-tenant/jobs/webhook/executions")).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].dispatchType").value("HTTP")).andExpect(jsonPath("$[0].status").value("PENDING"));
+    }
 }

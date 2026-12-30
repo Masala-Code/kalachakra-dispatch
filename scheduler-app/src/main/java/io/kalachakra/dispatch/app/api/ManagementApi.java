@@ -3,6 +3,8 @@ package io.kalachakra.dispatch.app.api;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import io.kalachakra.dispatch.domain.Fire;
+import io.kalachakra.dispatch.domain.DispatchType;
+import io.kalachakra.dispatch.domain.HttpDispatch;
 import io.kalachakra.dispatch.domain.MisfireAudit;
 import io.kalachakra.dispatch.domain.Schedule;
 import io.kalachakra.dispatch.domain.ScheduleSettings;
@@ -29,7 +31,7 @@ public class ManagementApi {
     public ManagementApi(PlatformStore db){this.db=db;}
     record TenantRequest(String id){}
     record GroupRequest(String id){}
-    record JobRequest(String id,String groupId,String handler,String payload,int maxAttempts,String cron,String zone,Schedule.MisfirePolicy policy,int catchUpLimit,Boolean startPaused){}
+    record JobRequest(String id,String groupId,String handler,String payload,int maxAttempts,String cron,String zone,Schedule.MisfirePolicy policy,int catchUpLimit,Boolean startPaused,DispatchType dispatchType,HttpDispatch http){}
     record ScheduleRequest(String cron,String zone,Schedule.MisfirePolicy policy,int catchUpLimit){}
     record CalendarRequest(String id,Set<DayOfWeek> workingDays,Set<LocalDate> holidays,Set<LocalDate> workingOverrides,int fiscalYearStartMonth){}
     record CalendarAssignment(String id,BusinessCalendar.Rule rule){}
@@ -112,7 +114,7 @@ public class ManagementApi {
     public List<PlatformStore.Group> groups(@PathVariable("tenant") String tenant){return db.groups(tenant);}
     @PostMapping("/{tenant}/jobs") @ResponseStatus(HttpStatus.CREATED)
     public Schedule job(@PathVariable("tenant") String tenant,@RequestBody JobRequest req){
-        return db.createJob(new PlatformStore.Job(tenant,req.id(),req.groupId(),req.handler(),req.payload(),req.maxAttempts()),
+        return db.createJob(new PlatformStore.Job(tenant,req.id(),req.groupId(),req.handler(),req.payload(),req.maxAttempts(),req.dispatchType(),req.http()),
             req.cron(),ZoneId.of(req.zone()),req.policy(),req.catchUpLimit(),Boolean.TRUE.equals(req.startPaused()));
     }
     @GetMapping("/{tenant}/jobs")
@@ -120,6 +122,10 @@ public class ManagementApi {
     @GetMapping("/{tenant}/jobs/{job}")
     public Schedule get(@PathVariable("tenant") String tenant,@PathVariable("job") String job){
         return db.schedules.get(PlatformStore.scheduleId(tenant,job)).orElseThrow(NoSuchElementException::new);
+    }
+    @GetMapping("/{tenant}/jobs/{job}/dispatch")
+    public PlatformStore.DispatchConfiguration dispatch(@PathVariable("tenant") String tenant,@PathVariable("job") String job){
+        return db.dispatchConfiguration(tenant,job).orElseThrow(NoSuchElementException::new);
     }
     @PutMapping("/{tenant}/jobs/{job}")
     public Schedule update(@PathVariable("tenant") String tenant,@PathVariable("job") String job,@RequestBody ScheduleRequest req){
@@ -135,8 +141,8 @@ public class ManagementApi {
     public List<ExecutionView> executions(@PathVariable("tenant") String tenant,@PathVariable("job") String job,@RequestParam(name="limit",defaultValue="100") int limit){
         return db.executions(tenant,job,limit).stream().map(ExecutionView::from).toList();
     }
-    record ExecutionView(String id,String scheduleId,String queue,String handler,String payload,int maxAttempts,String status,int attempts,long leaseUntil,String result){
-        static ExecutionView from(PlatformStore.Execution e){return new ExecutionView(e.id(),e.scheduleId(),e.queue(),e.handler(),e.payload(),e.maxAttempts(),e.status(),e.attempts(),e.leaseUntil(),e.result());}
+    record ExecutionView(String id,String scheduleId,String queue,String handler,String payload,int maxAttempts,String status,int attempts,long leaseUntil,String result,DispatchType dispatchType){
+        static ExecutionView from(PlatformStore.Execution e){return new ExecutionView(e.id(),e.scheduleId(),e.queue(),e.handler(),e.payload(),e.maxAttempts(),e.status(),e.attempts(),e.leaseUntil(),e.result(),e.dispatchType());}
     }
     @GetMapping("/{tenant}/jobs/{job}/executions/{id}/attempts")
     public List<PlatformStore.Attempt> attempts(@PathVariable("tenant") String tenant,@PathVariable("job") String job,@PathVariable("id") String id){

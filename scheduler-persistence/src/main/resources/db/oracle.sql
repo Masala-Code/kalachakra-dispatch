@@ -38,18 +38,33 @@ CREATE TABLE jobs (
   schedule_id VARCHAR2(128) PRIMARY KEY,
   tenant_id VARCHAR2(63) NOT NULL,
   job_id VARCHAR2(63) NOT NULL,
-  group_id VARCHAR2(63) NOT NULL,
+  group_id VARCHAR2(63),
+  dispatch_type VARCHAR2(8) DEFAULT 'MQ' NOT NULL,
+  http_url VARCHAR2(2000),
+  http_method VARCHAR2(8),
+  http_timeout_seconds NUMBER(10),
+  http_auth_ref VARCHAR2(63),
+  http_idempotent NUMBER(10),
+  http_callback_seconds NUMBER(10),
   handler VARCHAR2(80) NOT NULL,
   payload VARCHAR2(2000) NOT NULL,
   max_attempts NUMBER(10) NOT NULL,
   UNIQUE(tenant_id,job_id),
   FOREIGN KEY(schedule_id) REFERENCES schedules(id),
+  FOREIGN KEY(tenant_id) REFERENCES tenants(id),
   FOREIGN KEY(tenant_id,group_id) REFERENCES execution_groups(tenant_id,group_id)
 );
 CREATE TABLE executions (
   id VARCHAR2(64) PRIMARY KEY,
   schedule_id VARCHAR2(128) NOT NULL,
   queue_name VARCHAR2(150) NOT NULL,
+  dispatch_type VARCHAR2(8) DEFAULT 'MQ' NOT NULL,
+  http_url VARCHAR2(2000),
+  http_method VARCHAR2(8),
+  http_timeout_seconds NUMBER(10),
+  http_auth_ref VARCHAR2(63),
+  http_idempotent NUMBER(10),
+  http_callback_seconds NUMBER(10),
   handler VARCHAR2(80) NOT NULL,
   payload VARCHAR2(2000) NOT NULL,
   max_attempts NUMBER(10) NOT NULL,
@@ -62,9 +77,11 @@ CREATE TABLE executions (
   FOREIGN KEY(id) REFERENCES fires(id)
 );
 CREATE INDEX executions_schedule ON executions(schedule_id,updated_at);
+CREATE INDEX executions_http_due ON executions(dispatch_type,status,lease_until);
 CREATE TABLE event_outbox (
   id VARCHAR2(64) PRIMARY KEY,
   queue_name VARCHAR2(150) NOT NULL,
+  dispatch_type VARCHAR2(8) DEFAULT 'MQ' NOT NULL,
   state VARCHAR2(16) NOT NULL,
   claim_token VARCHAR2(64),
   available_at NUMBER(19) NOT NULL,
@@ -72,7 +89,7 @@ CREATE TABLE event_outbox (
   attempts NUMBER(10) NOT NULL,
   FOREIGN KEY(id) REFERENCES executions(id)
 );
-CREATE INDEX outbox_due ON event_outbox(state,available_at,lease_until);
+CREATE INDEX outbox_due ON event_outbox(dispatch_type,state,available_at,lease_until);
 CREATE TABLE executors (
   id VARCHAR2(64) PRIMARY KEY,
   queue_name VARCHAR2(150) NOT NULL,

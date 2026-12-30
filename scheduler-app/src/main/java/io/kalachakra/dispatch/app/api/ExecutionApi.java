@@ -3,6 +3,7 @@ package io.kalachakra.dispatch.app.api;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import io.kalachakra.dispatch.persistence.PlatformStore;
+import io.kalachakra.dispatch.domain.DispatchType;
 import io.kalachakra.dispatch.transport.ExecutionGateway;
 
 
@@ -46,7 +47,7 @@ public class ExecutionApi {
     public ExecutionGateway.Claim claim(@PathVariable String tenant,@PathVariable String id,@RequestHeader(value="Authorization",required=false) String auth,@RequestBody ClaimRequest req){
         authorize(tenant,auth);
         var e=owned(tenant,id);var queue=PlatformStore.queue(tenant,req.groupId());
-        if(!queue.equals(e.queue())){LOG.warn("executor_route_rejected executionId={} requestedQueue={}",e.id(),queue);return decision(ExecutionGateway.Decision.REJECTED,id);}
+        if(e.dispatchType()!=DispatchType.MQ||!queue.equals(e.queue())){LOG.warn("executor_route_rejected executionId={} requestedQueue={}",e.id(),queue);return decision(ExecutionGateway.Decision.REJECTED,id);}
         var claim=db.claimExecution(id,queue,lease(req.leaseSeconds()),req.token());
         if(claim.isPresent()){
             var x=claim.get();return new ExecutionGateway.Claim(ExecutionGateway.Decision.CLAIMED,id,x.scheduleId(),x.handler(),x.payload(),x.maxAttempts(),x.attempts(),x.token());
@@ -60,13 +61,13 @@ public class ExecutionApi {
     @PostMapping("/{id}/renew")
     public ResponseEntity<Void> renew(@PathVariable String tenant,@PathVariable String id,@RequestHeader(value="Authorization",required=false) String auth,@RequestBody RenewRequest req){
         authorize(tenant,auth);var e=owned(tenant,id);
-        if(req.token()==null||!req.token().equals(e.token())||!db.renew(e,lease(req.leaseSeconds()))){LOG.debug("executor_renewal_rejected executionId={}",e.id());return ResponseEntity.status(409).build();}
+        if(e.dispatchType()!=DispatchType.MQ||req.token()==null||!req.token().equals(e.token())||!db.renew(e,lease(req.leaseSeconds()))){LOG.debug("executor_renewal_rejected executionId={}",e.id());return ResponseEntity.status(409).build();}
         return ResponseEntity.noContent().build();
     }
     @PostMapping("/{id}/complete")
     public ResponseEntity<Void> complete(@PathVariable String tenant,@PathVariable String id,@RequestHeader(value="Authorization",required=false) String auth,@RequestBody CompletionRequest req){
-        authorize(tenant,auth);owned(tenant,id);
-        boolean accepted=db.complete(id,req.token(),req.attempt(),req.outcome(),req.result());
+        authorize(tenant,auth);var e=owned(tenant,id);
+        boolean accepted=e.dispatchType()==DispatchType.HTTP?db.completeHttpCallback(id,req.token(),req.attempt(),req.outcome(),req.result()):db.complete(id,req.token(),req.attempt(),req.outcome(),req.result());
         if(!accepted)LOG.warn("executor_completion_rejected executionId={} attempt={}",id,req.attempt());
         return accepted?ResponseEntity.noContent().build():ResponseEntity.status(409).build();
     }

@@ -31,6 +31,10 @@ kalachakra:
   poll-ms: ${SCHEDULER_POLL_MS:1000}
   amqp-uri: ${AMQP_URI:amqp://guest:guest@localhost:5672/%2F}
   quorum: ${RABBIT_QUORUM:true}
+  http-dispatch-enabled: ${HTTP_DISPATCH_ENABLED:false}
+  http-allowed-origins: ${HTTP_ALLOWED_ORIGINS:}
+  http-dispatch-workers: ${HTTP_DISPATCH_WORKERS:4}
+  http-dispatch-poll-ms: ${HTTP_DISPATCH_POLL_MS:1000}
 
 springdoc:
   api-docs:
