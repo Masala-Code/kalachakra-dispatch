@@ -168,6 +168,10 @@ Full JDK 21 and Maven 3.9+:
 mvn clean verify
 ```
 
+API integration tests use an isolated H2 test profile independently of production
+PostgreSQL/Oracle datasource settings. Set runtime database properties via the
+configuration environment variables below; the JDBC driver is inferred from the URL.
+
 The server executable is scheduler-app/target/scheduler-app-0.22.0.jar.
 The optional worker executable is tenant-executor/target/tenant-executor-0.22.0-exec.jar.
 The worker has no database module or JDBC driver dependencies.

@@ -7,6 +7,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -16,7 +18,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:calendar-api;DB_CLOSE_DELAY=-1","kalachakra.scheduler-enabled=false","kalachakra.publisher-enabled=false","kalachakra.executor-enabled=false"})
+@ActiveProfiles("test")
+@TestPropertySource("classpath:application-test.properties")
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:calendar-api;DB_CLOSE_DELAY=-1"})
 @AutoConfigureMockMvc
 class CalendarApiTest {
     @Autowired MockMvc mvc;

@@ -1,16 +1,30 @@
 package io.kalachakra.dispatch.app;
 import org.junit.jupiter.api.Test;
+import javax.sql.DataSource;
+import static org.junit.jupiter.api.Assertions.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:api;DB_CLOSE_DELAY=-1","kalachakra.scheduler-enabled=false","kalachakra.publisher-enabled=false","kalachakra.executor-enabled=false"})
+@ActiveProfiles("test")
+@TestPropertySource("classpath:application-test.properties")
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:api;DB_CLOSE_DELAY=-1"})
 @AutoConfigureMockMvc
 class ManagementApiTest {
     @Autowired MockMvc mvc;
+    @Autowired DataSource dataSource;
+    @Test void usesIsolatedH2Datasource()throws Exception{
+        try(var connection=dataSource.getConnection()){
+            assertEquals("H2",connection.getMetaData().getDatabaseProductName());
+            assertEquals("jdbc:h2:mem:api",connection.getMetaData().getURL());
+            assertEquals("SA",connection.getMetaData().getUserName());
+        }
+    }
     @Test void apiFlow()throws Exception{
         mvc.perform(post("/api/tenants").contentType("application/json").content("{\"id\":\"finance\"}")).andExpect(status().isCreated());
         mvc.perform(post("/api/tenants").contentType("application/json").content("{\"id\":\"finance\"}"))

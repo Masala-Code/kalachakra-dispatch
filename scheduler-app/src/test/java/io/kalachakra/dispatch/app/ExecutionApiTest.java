@@ -4,13 +4,17 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import java.util.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:execution-api;DB_CLOSE_DELAY=-1","kalachakra.scheduler-enabled=false","kalachakra.publisher-enabled=false","kalachakra.executor-tokens.finance=finance-test-token-12345678901234567890","kalachakra.executor-tokens.risk=risk-test-token-12345678901234567890123"})
+@ActiveProfiles("test")
+@TestPropertySource("classpath:application-test.properties")
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:execution-api;DB_CLOSE_DELAY=-1","kalachakra.executor-tokens.finance=finance-test-token-12345678901234567890","kalachakra.executor-tokens.risk=risk-test-token-12345678901234567890123"})
 @AutoConfigureMockMvc
 class ExecutionApiTest {
     @Autowired MockMvc mvc;
