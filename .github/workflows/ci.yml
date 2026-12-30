@@ -33,7 +33,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Build and test all six modules
+      - name: Build and test all seven modules
         # Deliberately incompatible runtime settings: API tests must use their H2 profile.
         env:
           SCHEDULER_JDBC_URL: jdbc:postgresql://127.0.0.1:1/test_only
@@ -49,3 +49,5 @@ jobs:
         run: python3 scripts/broker-smoke.py
       - name: Active-active scheduler smoke test
         run: python3 scripts/ha-smoke.py
+      - name: HTTP-only dispatch smoke test
+        run: python3 scripts/http-smoke.py

@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ExecutionApiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
+    @Autowired io.kalachakra.dispatch.persistence.PlatformStore db;
     static final String AUTH="Bearer finance-test-token-12345678901234567890";
     @Test void tenantClaimReportRetryAndAudit()throws Exception{
         mvc.perform(post("/api/tenants").contentType("application/json").content("{\"id\":\"finance\"}")).andExpect(status().isCreated());
@@ -46,5 +47,28 @@ class ExecutionApiTest {
         mvc.perform(post(path+"/claim").header("Authorization",AUTH).contentType("application/json").content(req2)).andExpect(status().isOk()).andExpect(jsonPath("$.decision").value("TERMINAL")).andExpect(jsonPath("$.terminalStatus").value("SUCCEEDED"));
         mvc.perform(get("/api/tenants/finance/jobs/report/executions")).andExpect(jsonPath("$[0].status").value("SUCCEEDED")).andExpect(jsonPath("$[0].token").doesNotExist());
         mvc.perform(get("/api/tenants/finance/jobs/report/executions/"+id+"/attempts")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].status").value("RETRY")).andExpect(jsonPath("$[1].status").value("SUCCEEDED"));
+    }
+    @Test void authenticatedHttpCallbackAndMqClaimIsolation()throws Exception{
+        String auth="Bearer risk-test-token-12345678901234567890123";
+        mvc.perform(post("/api/tenants").contentType("application/json").content("{\"id\":\"risk\"}")).andExpect(status().isCreated());
+        mvc.perform(post("/api/tenants/risk/jobs").contentType("application/json").content("""
+          {"id":"async","dispatchType":"HTTP","http":{"url":"https://example.org/task","callbackTimeoutSeconds":30},
+           "maxAttempts":1,"cron":"0 9 * * *","zone":"UTC","policy":"FIRE_ONCE","catchUpLimit":1}
+          """)).andExpect(status().isCreated());
+        var id=json.readTree(mvc.perform(post("/api/tenants/risk/jobs/async/trigger")).andExpect(status().isAccepted())
+            .andReturn().getResponse().getContentAsString()).get("id").asText();
+        var claim=db.claimHttp(id,java.time.Duration.ofSeconds(90)).orElseThrow();
+        String token=claim.execution().token(),path="/api/tenants/risk/executions/"+id;
+        var mq=json.writeValueAsString(Map.of("groupId","linux","token",token,"leaseSeconds",60));
+        mvc.perform(post(path+"/claim").header("Authorization",auth).contentType("application/json").content(mq))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.decision").value("REJECTED"));
+        var completion=json.writeValueAsString(Map.of("token",token,"attempt",1,"outcome","SUCCEEDED","result","done"));
+        mvc.perform(post(path+"/complete").contentType("application/json").content(completion)).andExpect(status().isUnauthorized());
+        mvc.perform(post(path.replace("risk","finance")+"/complete").header("Authorization",AUTH).contentType("application/json").content(completion)).andExpect(status().isNotFound());
+        // Early callback can beat the HTTP response. Accepting 202 must preserve the terminal result.
+        mvc.perform(post(path+"/complete").header("Authorization",auth).contentType("application/json").content(completion)).andExpect(status().isNoContent());
+        org.junit.jupiter.api.Assertions.assertTrue(db.acceptHttp(claim));
+        mvc.perform(get("/api/tenants/risk/jobs/async/executions")).andExpect(jsonPath("$[0].status").value("SUCCEEDED"))
+            .andExpect(jsonPath("$[0].token").doesNotExist());
     }
 }

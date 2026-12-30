@@ -25,3 +25,7 @@ broker and logs and configure retention and monitoring. Framework DEBUG/wire
 logging can expose additional information. See [operational behavior](docs/OPERATIONAL-BEHAVIOUR.md)
 and [logging](docs/LOGGING.md). Review dependency vulnerabilities and perform
 environment-specific security testing before production deployment.
+
+## Direct HTTP dispatch (source builds)
+
+Disabled by default. Configure explicit tenant origins and restrict outbound network access to approved services. Redirects are disabled; use scoped bearer references in external secret configuration, protect management APIs, and avoid secrets in URLs or payloads. Callback tokens and tenant bearer credentials must be protected independently. See [HTTP dispatch security](docs/HTTP-DISPATCH.md#retries-and-safety).

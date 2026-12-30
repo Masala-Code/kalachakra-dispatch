@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Job-level MQ (default) or direct HTTP dispatch through the transactional outbox, with an independently deployable HTTP runtime.
+- Durable HTTP attempts and outcomes, opt-in idempotent retries, authenticated asynchronous completion and tenant-specific origin allowlists.
+- Dispatch configuration REST endpoint, Swagger/OpenAPI updates, full fresh schemas and separate optional upgrade scripts; HTTP smoke and regression tests.
+
 ## 0.22.0 — 2026-12-29
 - Integrated configurable SLF4J/Logback logging across all modules, correlated
   scheduler, outbox and execution events, throttled repeated warnings, and

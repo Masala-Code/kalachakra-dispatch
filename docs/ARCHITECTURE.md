@@ -32,7 +32,11 @@ database access. Solid paths depict configuration, acquisition and dispatch.
 These are logical boundaries, not automatic network segregation. See
 [Cyber hygiene](CYBER_HYGIENE.md) for required deployment controls.
 
-### Logical flow
+### Direct HTTP dispatch (source build)
+
+Each job selects MQ (default) or HTTP. Schedule acquisition and atomic fire/execution/outbox creation remain unchanged. The HTTP dispatcher claims only HTTP outbox records containing snapshotted invocation settings, calls the approved endpoint outside the database transaction, and records a fenced outcome and attempt. Its bounded worker pool runs independently of the scheduler and MQ publisher. HTTP-only deployments need no RabbitMQ or reference executor. A 202 response can await a tenant-authenticated completion callback. See [HTTP-DISPATCH.md](HTTP-DISPATCH.md) for the full outcome and retry contract.
+
+### Logical flow (MQ path)
 
 ```mermaid
 flowchart LR
@@ -51,8 +55,8 @@ flowchart LR
 ```
 
 - REST application, scheduler and publisher are configurable roles of one
-  executable server JAR. Each role can run on separate VMs; API-only sets both
-  runtime flags false.
+  executable server JAR. Each role can run on separate VMs; API-only sets all three
+  runtime flags false. HTTP dispatch has its own independently deployable role.
 - All server nodes sharing one scheduler database see the same schedules and
   execution ledger. No separate coordinator, election service or cluster-wide lock.
 - A tenant/group routes to `kalachakra.<tenant>.<group>`; queues contain execution
@@ -73,6 +77,8 @@ flowchart TD
   Runtime --> Store
   Runtime --> Core
   Runtime --> Transport
+  Runtime --> HTTP[dispatch-http]
+  HTTP --> Core
   Store --> Core
   Store --> SpringJDBC[Spring JDBC / TX]
   Executor[tenant-executor] --> Transport
@@ -84,8 +90,9 @@ Production dependencies are shown; test-only dependencies omitted.
 |---|---|---|
 | scheduler-core | Schedule, Fire, MisfireAudit, ScheduleSettings, CalendarInput, BusinessCalendar, SingleBusinessCalendar, CompositeBusinessCalendar, CalendarComposition, CronEngine, Scheduler, ScheduleRepository | Pure-Java domain, calculation, policy and repository contract; no Spring, RabbitMQ, POI or JDBC store |
 | scheduler-persistence | JdbcStore, PlatformStore | Spring JDBC, SQL, database clock, CAS, transactions, route metadata, execution attempts, outbox and schema |
-| scheduler-runtime | SchedulerCycle, OutboxPublisher | One scheduling/publishing pass independent of Spring lifecycle |
-| scheduler-app | PlatformApplication, PlatformConfiguration, ManagementApi, CalendarApi, ExecutionApi, CalendarFiles, SchedulerLifecycle, OutboxPublisherLifecycle, RuntimeTask, SchedulerMetrics, OpenApiConfiguration | Configuration and startup, REST, file import/export, periodic threads, metrics and Swagger |
+| scheduler-runtime | SchedulerCycle, OutboxPublisher, HttpDispatcher | One scheduling/publishing/HTTP dispatch pass independent of Spring lifecycle |
+| scheduler-app | PlatformApplication, PlatformConfiguration, ManagementApi, CalendarApi, ExecutionApi, CalendarFiles, SchedulerLifecycle, OutboxPublisherLifecycle, HttpDispatcherLifecycle, RuntimeTask, SchedulerMetrics, OpenApiConfiguration | Configuration and startup, REST, file import/export, periodic threads, metrics and Swagger |
+| dispatch-http | HttpTransport | Bounded Java HTTP client, tenant origin allowlist and scoped bearer credentials |
 | dispatch-transport | Broker, RabbitBroker, ExecutionGateway | Spring AMQP adapter, durable per-group topology, cached channels, confirmed publication, push listeners and tenant callback contract |
 | tenant-executor | ExecutorRuntime, Worker, HttpExecutionGateway, JobHandler, CommandJobHandler | Independent worker lifecycle, local execution, claim and renewal, acknowledgment and retry |
 
@@ -223,7 +230,9 @@ waiting fixed-delay jobs have explicit notes; fixed-delay future runs beyond
 the currently knowable occurrence cannot be predicted. Limit and horizon
 bounds prevent expensive unbounded requests.
 
-## 7. Dispatch and execution lifecycle
+## 7. Dispatch and execution lifecycle (MQ path)
+
+HTTP uses the same durable ledger but bypasses this MQ sequence; see [HTTP dispatch](HTTP-DISPATCH.md).
 
 ```mermaid
 sequenceDiagram

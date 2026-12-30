@@ -1,6 +1,6 @@
 # REST API reference — Kalachakra Dispatch v0.22.0
 
-40 application REST operations. Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
+41 application REST operations (source build). Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
 
 ## Preparation
 
@@ -52,7 +52,7 @@ curl -i "$BASE/api/tenants/finance/groups"
 
 `POST /api/tenants/{tenant}/jobs` — **201**; documented errors: 400, 409, 503
 
-Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional.
+Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional. `dispatchType` defaults to `MQ` (requires groupId and handler). `HTTP` requires `http` configuration rather than groupId or handler; see the [HTTP job example and defaults](HTTP-DISPATCH.md#register-and-trigger-an-http-job).
 
 ```bash
 curl -i -X POST -H 'Content-Type: application/json' -d '{"id":"report","groupId":"linux","handler":"echo","payload":"hello","maxAttempts":3,"cron":"0 9 * * MON-FRI","zone":"Asia/Kolkata","policy":"FIRE_ONCE","catchUpLimit":5,"startPaused":false}' "$BASE/api/tenants/finance/jobs"
@@ -76,6 +76,16 @@ Returns schedule, next fire, calendar and settings.
 
 ```bash
 curl -i "$BASE/api/tenants/finance/jobs/report"
+```
+
+### Get job dispatch configuration
+
+`GET /api/tenants/{tenant}/jobs/{job}/dispatch` — **200**; documented errors: 400, 404, 503
+
+Returns MQ or HTTP configuration without credential values. Execution history includes `dispatchType`.
+
+```bash
+curl -i "$BASE/api/tenants/finance/jobs/report/dispatch"
 ```
 
 ### Replace job schedule
@@ -408,7 +418,7 @@ curl -i -X POST -H "Authorization: Bearer $FINANCE_EXECUTOR_TOKEN" -H 'Content-T
 
 `POST /api/tenants/{tenant}/executions/{id}/complete` — **204**; documented errors: 400, 401, 404, 409
 
-SUCCEEDED, FAILED or RETRY. Matching token and attempt required. Identical completion idempotent. RETRY returns PENDING; tenant must retain or confirm transfer to its retry queue. 409 stale/conflicting outcome.
+SUCCEEDED, FAILED or RETRY for MQ; only SUCCEEDED or FAILED for HTTP callbacks. HTTP jobs with asynchronous completion receive the token and attempt in the outbound request headers, and cannot be claimed or renewed through the MQ executor APIs. Matching token and attempt required. Identical completion idempotent. RETRY returns PENDING; tenant must retain or confirm transfer to its retry queue. 409 stale/conflicting outcome.
 
 ```bash
 curl -i -X POST -H "Authorization: Bearer $FINANCE_EXECUTOR_TOKEN" -H 'Content-Type: application/json' -d '{"token":"12345678-1234-4abc-8abc-1234567890ab","attempt":1,"outcome":"SUCCEEDED","result":"done"}' "$BASE/api/tenants/finance/executions/$EXECUTION_ID/complete"

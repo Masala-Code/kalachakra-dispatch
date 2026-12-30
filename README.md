@@ -28,6 +28,10 @@ For security vulnerability reporting, please follow the [security policy](SECURI
 [Roadmap](docs/ROADMAP.md) ·
 [Download v0.22.0](https://github.com/Masala-Code/kalachakra-dispatch/releases/tag/v0.22.0)
 
+## Direct HTTP dispatch (source build)
+
+Choose `MQ` (default) or `HTTP` when defining a job. The same scheduler and transactional outbox serve both paths. An independent HTTP dispatcher invokes tenant-approved microservice endpoints without RabbitMQ or a tenant executor, tracks success/failure and supports authenticated asynchronous completion. Existing MQ jobs work as before. See the [HTTP dispatch guide](docs/HTTP-DISPATCH.md) for configuration, examples and existing database upgrades. This feature is available from source on main; the published v0.22.0 binary remains unchanged.
+
 ## Get started in five minutes
 
 Java 21 and curl are all you need for the local scheduling demo:
@@ -58,7 +62,7 @@ business execution engine.
 | [Apache DolphinScheduler](https://dolphinscheduler.apache.org/) | Master–Worker | Distributed task scheduling to worker groups. |
 | [Control-M](https://docs.bmc.com/xwiki/bin/view/Control-M-Orchestration/Control-M/workloadautomation/Control-M-Automation-API/ctmapi9211/) | Server–Agent | Job submission to agents installed on application hosts. |
 | [Apache Airflow (CeleryExecutor)](https://airflow.apache.org/docs/apache-airflow-providers-celery/stable/celery_executor.html) | Scheduler–Broker–Worker | Tasks are queued through a message broker and executed by Celery workers. |
-| **Kalachakra Dispatch** | **Transactional outbox–Broker–Tenant executor** | Scheduling persists dispatch intent atomically; an independent publisher sends execution IDs to durable tenant/group queues consumed by independently managed executors. |
+| **Kalachakra Dispatch** | **Transactional outbox–MQ or HTTP** | Scheduling persists dispatch intent atomically; an independent publisher sends execution IDs to durable tenant/group queues consumed by independently managed executors, or invokes approved HTTP endpoints through a separate dispatcher. |
 
 This comparison illustrates representative execution architectures, not feature
 completeness, performance or product superiority. Other products may support
@@ -145,8 +149,9 @@ authorizes and executes them. For examples, see [enterprise use cases](docs/ENTE
 | scheduler-core | Domain, cron, calendar, forecast, scheduling engine and storage contract |
 | scheduler-persistence | Spring JDBC storage, transactions, execution ledger, outbox, schema and locking |
 | scheduler-runtime | Independent scheduler cycle and outbox publishing |
-| scheduler-app | REST, SchedulerLifecycle, OutboxPublisherLifecycle, SchedulerMetrics |
+| scheduler-app | REST, SchedulerLifecycle, OutboxPublisherLifecycle, HttpDispatcherLifecycle, SchedulerMetrics |
 | dispatch-transport | RabbitMQ transport and execution protocol |
+| dispatch-http | Direct HTTP invocation, tenant origin allowlist and credential references |
 | tenant-executor | Optional standalone Java reference executor, HTTP client and local command handlers |
 
 ## Java package layout
@@ -160,6 +165,7 @@ All packages use `io.kalachakra.dispatch`.
 | scheduler-runtime | runtime.scheduling, runtime.publishing |
 | scheduler-app | app.api, app.calendar, app.config, app.lifecycle, app.metrics |
 | dispatch-transport | transport |
+| dispatch-http | http |
 | tenant-executor | executor |
 
 ## Build
@@ -282,6 +288,8 @@ authentication, leases, result callbacks and command allowlists, read
 |---|---|
 | SERVER_ADDRESS / SERVER_PORT | 127.0.0.1 / 8080 |
 | SCHEDULER_ENABLED / PUBLISHER_ENABLED | true / false |
+| HTTP_DISPATCH_ENABLED / HTTP_DISPATCH_WORKERS | false / 4 |
+| HTTP_ALLOWED_ORIGINS / HTTP_DISPATCH_POLL_MS | empty (deny all) / 1000 ms |
 | SCHEDULER_POLL_MS / SCHEDULER_BATCH_SIZE | 1000 ms / 100 |
 | MISFIRE_GRACE_SECONDS | 30 |
 | INITIALIZE_H2 | true; false for external database |
@@ -344,7 +352,7 @@ Swagger UI and spec are enabled by default for local development. Set
 intentionally expose both behind authenticated access. Do not publish management
 endpoints or real tenant tokens. Swagger documentation is not an authentication layer.
 
-**Documentation:** [API reference with 40 examples](docs/API-REFERENCE.md) ·
+**Documentation:** [API reference with 41 examples](docs/API-REFERENCE.md) ·
 [High-level architecture and key module design](docs/ARCHITECTURE.md) ·
 [Broker configuration and operational guide](docs/BROKER.md).
 
@@ -352,10 +360,11 @@ endpoints or real tenant tokens. Swagger documentation is not an authentication 
 
 Scheduler: SCHEDULER_ENABLED=true, PUBLISHER_ENABLED=false.
 Publisher: SCHEDULER_ENABLED=false, PUBLISHER_ENABLED=true.
-API-only: set both false. All server roles share the same DB. Publisher uses
+HTTP dispatcher: SCHEDULER_ENABLED=false, PUBLISHER_ENABLED=false, HTTP_DISPATCH_ENABLED=true.
+API-only: set all three runtime flags false. All server roles share the same DB. Publisher uses
 AMQP_URI (default local guest broker); RABBIT_QUORUM defaults to true.
 Use identical queue-type settings across components. Server instances have distinct
-ports and shared-database configuration. No cluster-wide global scheduler lock. Multiple scheduler and publisher instances can run active-active against the same database. Use an HA database and broker for production. An active/passive standby needs deployment-controlled promotion; no automatic leader service is required or provided.
+ports and shared-database configuration. No cluster-wide global scheduler lock. Multiple scheduler, publisher and HTTP dispatcher instances can run active-active against the same database. Use an HA database and broker for production. An active/passive standby needs deployment-controlled promotion; no automatic leader service is required or provided.
 
 Reference executor setup and API contract: [EXECUTION-API.md](docs/EXECUTION-API.md).
 The server does not run tenant code. Configure authentication, TLS, RabbitMQ
@@ -365,7 +374,7 @@ tenant routing permissions and management endpoint access before remote exposure
 
 All 13 tables, columns, primary keys, foreign keys, unique indexes and other indexes
 are defined directly in the initial schema. No migration statements or seed data
-updates are needed. H2 uses the complete same standalone SQL resource through
+updates are needed for fresh installations. Existing original 0.22.0 databases require the separate [HTTP schema upgrade](docs/HTTP-DISPATCH.md#existing-installations) before starting this source build. H2 uses the complete same standalone SQL resource through
 `JdbcStore.initialize()`; it may initialize an already-created matching schema without
 changing it. PostgreSQL and Oracle scripts are intended to be run once on an empty
 dedicated schema.
@@ -443,10 +452,11 @@ These local measurements are not a production SLA or a job-execution benchmark.
 | [ENTERPRISE_USE_CASES.md](docs/ENTERPRISE_USE_CASES.md) | Enterprise workload examples |
 | [CYBER_HYGIENE.md](docs/CYBER_HYGIENE.md) | Security boundaries, benefits and deployment responsibilities |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | High-level architecture, key modules and state transitions |
-| [API-REFERENCE.md](docs/API-REFERENCE.md) | All 40 REST operations and curl examples |
+| [API-REFERENCE.md](docs/API-REFERENCE.md) | All 41 REST operations and curl examples |
 | [openapi.json](docs/openapi.json) | Portable OpenAPI definition |
 | [CALENDARS.md](docs/CALENDARS.md) | JSON/CSV/XLSX calendar definitions, revisions and assignments |
 | [COMPOSITION-AND-FORECAST.md](docs/COMPOSITION-AND-FORECAST.md) | Multiple calendars and forecast |
+| [HTTP-DISPATCH.md](docs/HTTP-DISPATCH.md) | HTTP jobs, outcome semantics, configuration, retries and upgrades |
 | [EXECUTION-API.md](docs/EXECUTION-API.md) | Tenant executor configuration, protocol and result reporting |
 | [BROKER.md](docs/BROKER.md) | Queue topology, RabbitMQ configuration and retry/DLQ |
 | [OPERATIONAL-BEHAVIOUR.md](docs/OPERATIONAL-BEHAVIOUR.md) | Scheduling policies, configuration examples, misfires, recovery, audit and HA scenarios |

@@ -37,9 +37,21 @@ public final class PlatformStore {
     }
     public void initializeH2() { schedules.initialize(); }
     public record Group(String tenantId,String groupId,String queueName){}
-    public record Job(String tenantId,String jobId,String groupId,String handler,String payload,int maxAttempts){}
+    public record Job(String tenantId,String jobId,String groupId,String handler,String payload,int maxAttempts,
+                      DispatchType dispatchType,HttpDispatch http){
+        public Job(String tenantId,String jobId,String groupId,String handler,String payload,int maxAttempts){
+            this(tenantId,jobId,groupId,handler,payload,maxAttempts,DispatchType.MQ,null);
+        }
+        public Job { if(dispatchType==null)dispatchType=DispatchType.MQ; }
+    }
+    public record DispatchConfiguration(DispatchType dispatchType,String groupId,HttpDispatch http){}
     public record Execution(String id,String scheduleId,String queue,String handler,String payload,int maxAttempts,
-                            String status,int attempts,String token,long leaseUntil,String result){}
+                            String status,int attempts,String token,long leaseUntil,String result,DispatchType dispatchType,HttpDispatch http){
+        public Execution(String id,String scheduleId,String queue,String handler,String payload,int maxAttempts,
+                         String status,int attempts,String token,long leaseUntil,String result){
+            this(id,scheduleId,queue,handler,payload,maxAttempts,status,attempts,token,leaseUntil,result,DispatchType.MQ,null);
+        }
+    }
     public record Outbox(String id,String queue,String token,int attempts){}
     public record ExecutorInfo(String id,String queue,long lastSeen){}
     public static String identifier(String value) {return Identifiers.identifier(value);}
@@ -68,17 +80,35 @@ public final class PlatformStore {
         return createJob(job,cron,zone,policy,catchUp,false);
     }
     public Schedule createJob(Job job,String cron,ZoneId zone,Schedule.MisfirePolicy policy,int catchUp,boolean startPaused) {
-        String id=scheduleId(job.tenantId(),job.jobId());identifier(job.groupId());
-        if(job.handler()==null||!job.handler().matches("[A-Za-z0-9_.-]{1,80}")||job.payload()==null||job.payload().isEmpty()||job.payload().length()>2000||job.maxAttempts()<1||job.maxAttempts()>10)
-            throw new IllegalArgumentException("Invalid handler, payload (1-2000 characters), or maxAttempts (1-10)");
+        String id=scheduleId(job.tenantId(),job.jobId());
+        boolean http=job.dispatchType()==DispatchType.HTTP;
+        if(http){
+            requireTenant(job.tenantId());
+            if(job.http()==null||job.groupId()!=null||job.handler()!=null)
+                throw new IllegalArgumentException("HTTP requires http settings, without MQ group or handler");
+            if(job.maxAttempts()>1&&!job.http().idempotent())throw new IllegalArgumentException("HTTP retries require idempotent endpoint");
+        }else{
+            identifier(job.groupId());
+            if(job.http()!=null||job.handler()==null||!job.handler().matches("[A-Za-z0-9_.-]{1,80}"))
+                throw new IllegalArgumentException("MQ requires group and handler, without HTTP settings");
+        }
+        String payload=http&&job.payload()==null?"{}":job.payload();
+        if(payload==null||payload.isEmpty()||payload.length()>2000||job.maxAttempts()<1||job.maxAttempts()>10)
+            throw new IllegalArgumentException("Invalid payload (1-2000 characters), or maxAttempts (1-10)");
+        var spec=job.http();
         var schedule=scheduler.prepare(id,cron,zone,policy,catchUp,startPaused);
         schedules.insert(schedule,s -> named.update("""
-            INSERT INTO jobs(schedule_id,tenant_id,job_id,group_id,handler,payload,max_attempts)
-            VALUES(:id,:tenant,:job,:groupId,:handler,:payload,:attempts)
+            INSERT INTO jobs(schedule_id,tenant_id,job_id,group_id,handler,payload,max_attempts,
+                dispatch_type,http_url,http_method,http_timeout_seconds,http_auth_ref,http_idempotent,http_callback_seconds)
+            VALUES(:id,:tenant,:job,:groupId,:handler,:payload,:attempts,:type,:url,:method,:timeout,:auth,:safe,:callback)
             """,new MapSqlParameterSource().addValue("id",id).addValue("tenant",job.tenantId())
-                .addValue("job",job.jobId()).addValue("groupId",job.groupId()).addValue("handler",job.handler())
-                .addValue("payload",job.payload()).addValue("attempts",job.maxAttempts())));
-        LOG.info("job_created scheduleId={} queue={} maxAttempts={} paused={}",id,queue(job.tenantId(),job.groupId()),job.maxAttempts(),startPaused);
+                .addValue("job",job.jobId()).addValue("groupId",job.groupId()).addValue("handler",http?"http":job.handler())
+                .addValue("payload",payload).addValue("attempts",job.maxAttempts())
+                .addValue("type",job.dispatchType().name()).addValue("url",spec==null?null:spec.url())
+                .addValue("method",spec==null?null:spec.method()).addValue("timeout",spec==null?null:spec.timeoutSeconds())
+                .addValue("auth",spec==null?null:spec.authenticationRef()).addValue("safe",spec==null?null:spec.idempotent()?1:0)
+                .addValue("callback",spec==null?null:spec.callbackTimeoutSeconds())));
+        LOG.info("job_created scheduleId={} dispatchType={} maxAttempts={} paused={}",id,job.dispatchType(),job.maxAttempts(),startPaused);
         return schedule;
     }
     public List<Schedule> jobs(String tenant) { return jobs(tenant,0); }
@@ -93,17 +123,30 @@ public final class PlatformStore {
     private void onFire(Fire f) {
         // Hook runs inside JdbcStore.change's transaction, on the same DataSource.
         int n=jdbc.update("""
-            INSERT INTO executions(id,schedule_id,queue_name,handler,payload,max_attempts,status,attempts,lease_until,updated_at)
-            SELECT ?,j.schedule_id,g.queue_name,j.handler,j.payload,j.max_attempts,?,0,0,?
-            FROM jobs j JOIN execution_groups g ON g.tenant_id=j.tenant_id AND g.group_id=j.group_id
+            INSERT INTO executions(id,schedule_id,queue_name,handler,payload,max_attempts,status,attempts,lease_until,updated_at,
+              dispatch_type,http_url,http_method,http_timeout_seconds,http_auth_ref,http_idempotent,http_callback_seconds)
+            SELECT ?,j.schedule_id,CASE WHEN j.dispatch_type='HTTP' THEN 'http.' || j.schedule_id ELSE g.queue_name END,
+              j.handler,j.payload,j.max_attempts,?,0,0,?,j.dispatch_type,j.http_url,j.http_method,j.http_timeout_seconds,
+              j.http_auth_ref,j.http_idempotent,j.http_callback_seconds
+            FROM jobs j LEFT JOIN execution_groups g ON g.tenant_id=j.tenant_id AND g.group_id=j.group_id
             WHERE j.schedule_id=?
             """,f.id(),f.kind()==Fire.Kind.HELD?"HELD":"PENDING",f.recordedAt().toEpochMilli(),f.scheduleId());
         if(n!=1)throw new DataRetrievalFailureException("No execution route for schedule "+f.scheduleId());
-        jdbc.update("INSERT INTO event_outbox(id,queue_name,state,available_at,lease_until,attempts) SELECT e.id,e.queue_name,?, ?,0,0 FROM executions e WHERE e.id=?",
+        jdbc.update("INSERT INTO event_outbox(id,queue_name,state,available_at,lease_until,attempts,dispatch_type) SELECT e.id,e.queue_name,?, ?,0,0,e.dispatch_type FROM executions e WHERE e.id=?",
             f.kind()==Fire.Kind.HELD?"HELD":"READY",f.recordedAt().toEpochMilli(),f.id());
     }
     private Execution readExecution(ResultSet r,int rowNum) throws SQLException {
-        return new Execution(r.getString("id"),r.getString("schedule_id"),r.getString("queue_name"),r.getString("handler"),r.getString("payload"),r.getInt("max_attempts"),r.getString("status"),r.getInt("attempts"),r.getString("claim_token"),r.getLong("lease_until"),r.getString("result"));
+        return new Execution(r.getString("id"),r.getString("schedule_id"),r.getString("queue_name"),r.getString("handler"),r.getString("payload"),r.getInt("max_attempts"),r.getString("status"),r.getInt("attempts"),r.getString("claim_token"),r.getLong("lease_until"),r.getString("result"),DispatchType.valueOf(r.getString("dispatch_type")),readHttp(r));
+    }
+    private HttpDispatch readHttp(ResultSet r)throws SQLException{
+        return "HTTP".equals(r.getString("dispatch_type"))?new HttpDispatch(r.getString("http_url"),
+            r.getString("http_method"),r.getInt("http_timeout_seconds"),r.getString("http_auth_ref"),
+            r.getInt("http_idempotent")==1,r.getInt("http_callback_seconds")):null;
+    }
+    public Optional<DispatchConfiguration> dispatchConfiguration(String tenant,String job){
+        return optionalResult(jdbc.query("SELECT * FROM jobs WHERE schedule_id=?",
+            (r,n)->new DispatchConfiguration(DispatchType.valueOf(r.getString("dispatch_type")),r.getString("group_id"),readHttp(r)),
+            scheduleId(tenant,job)));
     }
     public Optional<Execution> execution(String id) {
         return optionalResult(jdbc.query("SELECT * FROM executions WHERE id=?",this::readExecution,id));
@@ -114,19 +157,21 @@ public final class PlatformStore {
         return jdbc.query("SELECT * FROM executions WHERE schedule_id=? ORDER BY updated_at DESC,id",
             ps -> { ps.setString(1,id); ps.setMaxRows(limit); },this::readExecution);
     }
-    public List<String> outboxDue(int limit) {
+    public List<String> outboxDue(int limit) {return outboxDue(limit,DispatchType.MQ);}
+    public List<String> outboxDue(int limit,DispatchType type) {
         long now=now();
         if (limit < 0) throw new IllegalArgumentException("Negative row limit");
-        return jdbc.query("SELECT id FROM event_outbox WHERE (state='READY' AND available_at<=?) OR (state='SENDING' AND lease_until<=?) ORDER BY available_at,id",
-            ps -> { ps.setLong(1,now); ps.setLong(2,now); ps.setMaxRows(limit); }, (r,n) -> r.getString(1));
+        return jdbc.query("SELECT id FROM event_outbox WHERE dispatch_type=? AND ((state='READY' AND available_at<=?) OR (state='SENDING' AND lease_until<=?)) ORDER BY available_at,id",
+            ps -> { ps.setString(1,type.name()); ps.setLong(2,now); ps.setLong(3,now); ps.setMaxRows(limit); }, (r,n) -> r.getString(1));
     }
-    public Optional<Outbox> claimOutbox(String id,Duration lease) {
+    public Optional<Outbox> claimOutbox(String id,Duration lease) {return claimOutbox(id,lease,DispatchType.MQ);}
+    private Optional<Outbox> claimOutbox(String id,Duration lease,DispatchType type) {
         long now=now();String token=UUID.randomUUID().toString();
         return transactions.execute(status -> {
             int n=named.update("""
                 UPDATE event_outbox SET state='SENDING',claim_token=:token,lease_until=:until,attempts=attempts+1
-                WHERE id=:id AND ((state='READY' AND available_at<=:now) OR (state='SENDING' AND lease_until<=:now))
-                """,new MapSqlParameterSource().addValue("token",token).addValue("until",now+lease.toMillis()).addValue("id",id).addValue("now",now));
+                WHERE id=:id AND dispatch_type=:type AND ((state='READY' AND available_at<=:now) OR (state='SENDING' AND lease_until<=:now))
+                """,new MapSqlParameterSource().addValue("token",token).addValue("until",now+lease.toMillis()).addValue("id",id).addValue("now",now).addValue("type",type.name()));
             if(n!=1)return Optional.empty();
             return optionalResult(jdbc.query("SELECT queue_name,attempts FROM event_outbox WHERE id=? AND claim_token=?",
                 (r,i) -> new Outbox(id,r.getString(1),token,r.getInt(2)),id,token));
@@ -144,9 +189,12 @@ public final class PlatformStore {
     }
     private record Admission(ScheduleSettings settings,ZoneId zone){}
     public Optional<Execution> claimExecution(String id,String queue,Duration lease,String token) {
+        return claimExecution(id,queue,lease,token,DispatchType.MQ);
+    }
+    private Optional<Execution> claimExecution(String id,String queue,Duration lease,String token,DispatchType type) {
         if(lease.compareTo(Duration.ofSeconds(3))<0||lease.compareTo(Duration.ofHours(1))>0||token==null||!token.matches("[a-zA-Z0-9_-]{32,64}"))throw new IllegalArgumentException("Invalid lease or claim token");
         var candidate=execution(id);
-        if(candidate.isEmpty()||!queue.equals(candidate.get().queue()))return Optional.empty();
+        if(candidate.isEmpty()||candidate.get().dispatchType()!=type||!queue.equals(candidate.get().queue()))return Optional.empty();
         Optional<Execution> claimed=transactions.execute(status -> {
             var admission=optionalResult(jdbc.query("SELECT settings,zone_id FROM schedules WHERE id=? FOR UPDATE",
                 (r,n) -> new Admission(ScheduleSettings.decode(r.getString(1)),ZoneId.of(r.getString(2))),candidate.get().scheduleId()));
@@ -241,6 +289,103 @@ public final class PlatformStore {
         if(accepted)LOG.info("completion_accepted executionId={} attempt={} outcome={}",id,attempt,outcome);
         else LOG.debug("completion_rejected executionId={} attempt={}",id,attempt);
         return accepted;
+    }
+    public record HttpClaim(Outbox event,Execution execution){}
+    private static boolean terminal(Execution e){return Set.of("SUCCEEDED","FAILED","SKIPPED").contains(e.status());}
+
+    /** Claim the durable HTTP intent and execution attempt in one transaction. */
+    public Optional<HttpClaim> claimHttp(String id,Duration lease){
+        return transactions.execute(tx -> {
+            var event=claimOutbox(id,lease,DispatchType.HTTP);
+            if(event.isEmpty())return Optional.empty();
+            var o=event.get();
+            var before=execution(id).orElseThrow();
+            if(before.status().equals("RUNNING")&&!before.http().idempotent()){
+                expireHttpAttempt(id);
+                var current=execution(id).orElseThrow();
+                if(terminal(current))finishHttpOutbox(o,current.status().equals("SUCCEEDED")?"SENT":"CANCELLED");
+                else deferHttp(o);
+                return Optional.empty();
+            }
+            if(terminal(before)){finishHttpOutbox(o,before.status().equals("SUCCEEDED")?"SENT":"CANCELLED");return Optional.empty();}
+            var claim=claimExecution(id,before.queue(),lease,UUID.randomUUID().toString(),DispatchType.HTTP);
+            if(claim.isPresent())return Optional.of(new HttpClaim(o,claim.get()));
+            var current=execution(id).orElseThrow();
+            if(terminal(current))finishHttpOutbox(o,current.status().equals("SUCCEEDED")?"SENT":"CANCELLED");else deferHttp(o);
+            return Optional.empty();
+        });
+    }
+    private void deferHttp(Outbox o){
+        jdbc.update("UPDATE event_outbox SET state='READY',claim_token=NULL,lease_until=0,available_at=? WHERE id=? AND state='SENDING' AND claim_token=?",
+            now()+1000,o.id(),o.token());
+    }
+    private boolean finishHttpOutbox(Outbox o,String state){
+        return jdbc.update("UPDATE event_outbox SET state=?,claim_token=NULL,lease_until=0 WHERE id=? AND state='SENDING' AND claim_token=?",
+            state,o.id(),o.token())==1;
+    }
+    /** Commit HTTP outcome and the outbox transition together. Stale attempts cannot overwrite a new claim. */
+    public boolean completeHttp(HttpClaim claim,Completion outcome,String result,boolean responseReceived){
+        return transactions.execute(tx -> {
+            var o=claim.event();var e=claim.execution();
+            if(!lockHttpOutbox(o))return false;
+            var current=lockExecution(e.id());
+            if(current.attempts()!=e.attempts())return false;
+            // A callback might have completed while the HTTP response was in flight.
+            if(terminal(current)){return finishHttpOutbox(o,current.status().equals("SKIPPED")?"CANCELLED":"SENT");}
+            if(!complete(e.id(),e.token(),e.attempts(),outcome,result))return false;
+            if(outcome==Completion.RETRY){retryOutbox(o);return true;}
+            if(!finishHttpOutbox(o,responseReceived?"SENT":"CANCELLED"))throw new DataRetrievalFailureException("HTTP outbox claim lost");
+            return true;
+        });
+    }
+    private Execution lockExecution(String id){
+        return optionalResult(jdbc.query("SELECT * FROM executions WHERE id=? FOR UPDATE",this::readExecution,id)).orElseThrow();
+    }
+    private boolean lockHttpOutbox(Outbox o){
+        return optionalResult(jdbc.query("SELECT id FROM event_outbox WHERE id=? AND dispatch_type='HTTP' AND state='SENDING' AND claim_token=? FOR UPDATE",
+            (r,n)->r.getString(1),o.id(),o.token())).isPresent();
+    }
+    /** 202 is acceptance only; a tenant callback must report the terminal result. */
+    public boolean acceptHttp(HttpClaim claim){
+        return transactions.execute(tx -> {
+            var o=claim.event();var e=claim.execution();
+            if(!lockHttpOutbox(o))return false;
+            var current=lockExecution(e.id());
+            if(current.attempts()!=e.attempts())return false;
+            if(!terminal(current)){
+                long now=now();
+                if(jdbc.update("UPDATE executions SET lease_until=?,updated_at=?,result='HTTP 202 accepted; awaiting callback' WHERE id=? AND status='RUNNING' AND claim_token=? AND lease_until>?",
+                    now+e.http().callbackTimeoutSeconds()*1000L,now,e.id(),e.token(),now)!=1)return false;
+            }
+            return finishHttpOutbox(o,"SENT");
+        });
+    }
+    /** An accepted HTTP invocation never gets retransmitted just because its callback is missing. */
+    public int recoverHttpCallbacks(int limit){
+        long now=now();
+        var ids=jdbc.query("""
+            SELECT e.id FROM executions e JOIN event_outbox o ON o.id=e.id
+            WHERE e.dispatch_type='HTTP' AND e.status='RUNNING' AND e.lease_until<=? AND o.state='SENT'
+            ORDER BY e.lease_until,e.id
+            """,ps->{ps.setLong(1,now);ps.setMaxRows(limit);},(r,n)->r.getString(1));
+        int count=0;for(String id:ids)if(Boolean.TRUE.equals(transactions.execute(tx->expireHttpAttempt(id))))count++;
+        return count;
+    }
+    private boolean expireHttpAttempt(String id){
+        var e=lockExecution(id);long now=now();
+        if(e.dispatchType()!=DispatchType.HTTP||!e.status().equals("RUNNING")||e.leaseUntil()>now)return false;
+        String reason="HTTP execution lease expired; outcome unknown";
+        jdbc.update("UPDATE execution_attempts SET status='EXPIRED',finished_at=?,result=? WHERE execution_id=? AND attempt_no=? AND status='RUNNING'",
+            now,reason,id,e.attempts());
+        jdbc.update("UPDATE executions SET status='FAILED',result=?,claim_token=NULL,lease_until=0,updated_at=? WHERE id=?",
+            reason,now,id);
+        LOG.warn("http_execution_expired executionId={} attempt={}",id,e.attempts());return true;
+    }
+    /** Only HTTP jobs configured for callbacks accept external terminal completion. */
+    public boolean completeHttpCallback(String id,String token,int attempt,Completion outcome,String result){
+        var e=execution(id).orElseThrow();
+        return e.dispatchType()==DispatchType.HTTP&&e.http().callbackTimeoutSeconds()>0&&outcome!=Completion.RETRY
+            &&complete(id,token,attempt,outcome,result);
     }
     public void heartbeat(String id,String queue) {
         long now=now();

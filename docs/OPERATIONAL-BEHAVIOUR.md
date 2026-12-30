@@ -196,6 +196,8 @@ constraint. Claim-time checks use the current time in the job timezone.
 
 ## 5. Outbox and broker scenarios
 
+These scenarios describe MQ jobs. HTTP jobs are dispatched directly from the same durable outbox, using independent acquisition, bounded invocation and token-fenced outcome recording. For HTTP success/failure, retries, uncertain outcomes and callback timeouts, see the [HTTP outcome contract](HTTP-DISPATCH.md#outcome-contract).
+
 | Scenario | Behaviour |
 |---|---|
 | Publisher disabled | READY entries remain persisted; enable the publisher when ready. |

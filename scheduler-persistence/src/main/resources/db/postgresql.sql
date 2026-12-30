@@ -38,18 +38,33 @@ CREATE TABLE jobs (
   schedule_id VARCHAR(128) PRIMARY KEY,
   tenant_id VARCHAR(63) NOT NULL,
   job_id VARCHAR(63) NOT NULL,
-  group_id VARCHAR(63) NOT NULL,
+  group_id VARCHAR(63),
+  dispatch_type VARCHAR(8) DEFAULT 'MQ' NOT NULL,
+  http_url VARCHAR(2000),
+  http_method VARCHAR(8),
+  http_timeout_seconds INTEGER,
+  http_auth_ref VARCHAR(63),
+  http_idempotent INTEGER,
+  http_callback_seconds INTEGER,
   handler VARCHAR(80) NOT NULL,
   payload VARCHAR(2000) NOT NULL,
   max_attempts INTEGER NOT NULL,
   UNIQUE(tenant_id,job_id),
   FOREIGN KEY(schedule_id) REFERENCES schedules(id),
+  FOREIGN KEY(tenant_id) REFERENCES tenants(id),
   FOREIGN KEY(tenant_id,group_id) REFERENCES execution_groups(tenant_id,group_id)
 );
 CREATE TABLE executions (
   id VARCHAR(64) PRIMARY KEY,
   schedule_id VARCHAR(128) NOT NULL,
   queue_name VARCHAR(150) NOT NULL,
+  dispatch_type VARCHAR(8) DEFAULT 'MQ' NOT NULL,
+  http_url VARCHAR(2000),
+  http_method VARCHAR(8),
+  http_timeout_seconds INTEGER,
+  http_auth_ref VARCHAR(63),
+  http_idempotent INTEGER,
+  http_callback_seconds INTEGER,
   handler VARCHAR(80) NOT NULL,
   payload VARCHAR(2000) NOT NULL,
   max_attempts INTEGER NOT NULL,
@@ -62,9 +77,11 @@ CREATE TABLE executions (
   FOREIGN KEY(id) REFERENCES fires(id)
 );
 CREATE INDEX executions_schedule ON executions(schedule_id,updated_at);
+CREATE INDEX executions_http_due ON executions(dispatch_type,status,lease_until);
 CREATE TABLE event_outbox (
   id VARCHAR(64) PRIMARY KEY,
   queue_name VARCHAR(150) NOT NULL,
+  dispatch_type VARCHAR(8) DEFAULT 'MQ' NOT NULL,
   state VARCHAR(16) NOT NULL,
   claim_token VARCHAR(64),
   available_at BIGINT NOT NULL,
@@ -72,7 +89,7 @@ CREATE TABLE event_outbox (
   attempts INTEGER NOT NULL,
   FOREIGN KEY(id) REFERENCES executions(id)
 );
-CREATE INDEX outbox_due ON event_outbox(state,available_at,lease_until);
+CREATE INDEX outbox_due ON event_outbox(dispatch_type,state,available_at,lease_until);
 CREATE TABLE executors (
   id VARCHAR(64) PRIMARY KEY,
   queue_name VARCHAR(150) NOT NULL,

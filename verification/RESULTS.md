@@ -41,6 +41,10 @@ recovery and two active scheduler JVMs sharing PostgreSQL. See the
 the measurements, acceptance criteria and reproducible scripts. This is not a
 full native database integration matrix.
 
+## HTTP dispatch source validation — 2026-12-30
+
+[GitHub Actions validation run](https://github.com/Masala-Code/kalachakra-dispatch/actions/runs/52772191690): all seven Maven modules built; 75 tests passed, one external-database test skipped. Nine HTTP runtime tests passed; API tests cover default fields, dispatch lookup and authenticated completion. Packaged HTTP-only, API/Swagger (41 operations), actual RabbitMQ and two-JVM active-active smoke tests passed. Fresh and upgrade DDL also exercised locally with H2 dialect modes; native PostgreSQL/Oracle upgrades remain unverified. This does not constitute an HTTP throughput benchmark or native database certification.
+
 ## Not yet verified
 
 Full native PostgreSQL integration matrix, native Oracle, RabbitMQ multi-node
@@ -59,6 +63,7 @@ NATIVECRON_TEST_AMQP_URI=amqp://guest:guest@localhost:5672/%2F mvn clean verify
 NATIVECRON_TEST_AMQP_URI=amqp://guest:guest@localhost:5672/%2F python3 scripts/broker-smoke.py
 python3 scripts/openapi-smoke.py
 python3 scripts/ha-smoke.py
+python3 scripts/http-smoke.py
 ```
 
 The HA smoke uses the local Maven H2 jar or the H2_JAR environment variable.

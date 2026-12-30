@@ -5,6 +5,8 @@ Spring AMQP provides confirmed publishing and push-based consumption. The
 scheduling transaction, outbox, fencing tokens and execution history remain authoritative.
 Tenant executors are optional and independently deployable; no database access is needed.
 
+This guide covers MQ jobs. Direct HTTP jobs use a separate outbox dispatcher and require no RabbitMQ infrastructure. See [HTTP dispatch](HTTP-DISPATCH.md).
+
 ## Topology
 
 For tenant `finance`, group `linux`:

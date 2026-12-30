@@ -639,7 +639,7 @@
           "Tenant and job management"
         ],
         "summary": "Create job and schedule",
-        "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1\u201310; catchUpLimit 1\u20131000; startPaused optional.",
+        "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1\u201310; catchUpLimit 1\u20131000; startPaused optional. dispatchType defaults to MQ; HTTP uses http settings without groupId or handler. See HTTP dispatch guide.",
         "operationId": "job",
         "parameters": [
           {
@@ -1920,6 +1920,57 @@
         }
       }
     },
+    "/api/tenants/{tenant}/jobs/{job}/dispatch": {
+      "get": {
+        "tags": [
+          "Tenant and job management"
+        ],
+        "summary": "Get job dispatch configuration",
+        "description": "Returns MQ or HTTP dispatch settings. HTTP credentials are references, never secret values.",
+        "operationId": "dispatch",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchConfiguration"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
     "/api/tenants/{tenant}/forecast": {
       "get": {
         "tags": [
@@ -2710,6 +2761,31 @@
           }
         }
       },
+      "HttpDispatchRequest": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "authenticationRef": {
+            "type": "string"
+          },
+          "idempotent": {
+            "type": "boolean"
+          },
+          "callbackTimeoutSeconds": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "JobRequest": {
         "type": "object",
         "properties": {
@@ -2750,6 +2826,16 @@
           },
           "startPaused": {
             "type": "boolean"
+          },
+          "dispatchType": {
+            "type": "string",
+            "enum": [
+              "MQ",
+              "HTTP"
+            ]
+          },
+          "http": {
+            "$ref": "#/components/schemas/HttpDispatchRequest"
           }
         }
       },
@@ -3246,6 +3332,13 @@
           },
           "result": {
             "type": "string"
+          },
+          "dispatchType": {
+            "type": "string",
+            "enum": [
+              "MQ",
+              "HTTP"
+            ]
           }
         }
       },
@@ -3269,6 +3362,49 @@
           },
           "result": {
             "type": "string"
+          }
+        }
+      },
+      "DispatchConfiguration": {
+        "type": "object",
+        "properties": {
+          "dispatchType": {
+            "type": "string",
+            "enum": [
+              "MQ",
+              "HTTP"
+            ]
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "http": {
+            "$ref": "#/components/schemas/HttpDispatch"
+          }
+        }
+      },
+      "HttpDispatch": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "authenticationRef": {
+            "type": "string"
+          },
+          "idempotent": {
+            "type": "boolean"
+          },
+          "callbackTimeoutSeconds": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

@@ -48,7 +48,7 @@
     "method": "POST",
     "path": "/api/tenants/{tenant}/jobs",
     "summary": "Create job and schedule",
-    "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional.",
+    "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional. dispatchType defaults to MQ; HTTP uses http settings without groupId or handler. See HTTP dispatch guide.",
     "status": "201",
     "body": {
       "id": "report",
@@ -86,6 +86,19 @@
     "path": "/api/tenants/{tenant}/jobs/{job}",
     "summary": "Get job schedule",
     "description": "Returns schedule, next fire, calendar and settings.",
+    "status": "200",
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Tenant and job management",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/jobs/{job}/dispatch",
+    "summary": "Get job dispatch configuration",
+    "description": "Returns MQ or HTTP dispatch settings. HTTP credentials are references, never secret values.",
     "status": "200",
     "errors": [
       "400",

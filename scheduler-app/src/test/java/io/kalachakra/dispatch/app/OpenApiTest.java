@@ -30,7 +30,7 @@ class OpenApiTest {
         try(var in=Objects.requireNonNull(getClass().getResourceAsStream("/api-catalog.json"))){catalog=mapper.readTree(in);}
         int operations=0;
         for(var path:paths)for(var method:List.of("get","post","put","delete","patch"))if(path.has(method))operations++;
-        assertEquals(40,operations);assertEquals(40,catalog.size());
+        assertEquals(41,operations);assertEquals(41,catalog.size());
         for(var item:catalog){
             String label=item.path("method").asText()+" "+item.path("path").asText();
             var op=paths.path(item.path("path").asText()).path(item.path("method").asText().toLowerCase(Locale.ROOT));
