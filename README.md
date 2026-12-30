@@ -423,6 +423,17 @@ Hikari pool size is `DB_POOL_SIZE` (default 16).
 - Active-active scheduling acquisition and outbox publisher leasing; no broker
   dependency during schedule configuration and database fire creation.
 
+## Performance and resilience validation
+
+In a maintainer-reported local MacBook Air M1 test using PostgreSQL and RabbitMQ,
+Kalachakra recorded 10,000 simultaneous scheduled occurrences in 26.72 seconds
+(374.3 fires/second with batch size 500), with zero duplicate scheduled fires and
+all 10,000 outbox events published. Separate tests validated 100-group routing,
+broker outage recovery and two active scheduler instances sharing PostgreSQL.
+See [performance and functional testing](docs/PERFORMANCE-TESTING.md) for the
+configuration, baseline comparison, acceptance criteria, scripts and limitations.
+These local measurements are not a production SLA or a job-execution benchmark.
+
 ## Documentation
 
 | Document | Contents |
@@ -439,6 +450,7 @@ Hikari pool size is `DB_POOL_SIZE` (default 16).
 | [BROKER.md](docs/BROKER.md) | Queue topology, RabbitMQ configuration and retry/DLQ |
 | [OPERATIONAL-BEHAVIOUR.md](docs/OPERATIONAL-BEHAVIOUR.md) | Scheduling policies, configuration examples, misfires, recovery, audit and HA scenarios |
 | [LOGGING.md](docs/LOGGING.md) | Log levels, correlation, configuration and troubleshooting |
+| [PERFORMANCE-TESTING.md](docs/PERFORMANCE-TESTING.md) | Local 10,000-job benchmark, routing, broker recovery, active-active acquisition and reproducible scripts |
 | [Verification results](verification/RESULTS.md) | Actual test outcomes, reproducibility and limitations |
 
 Monitor `/actuator/health`, `/actuator/metrics` and `/actuator/prometheus`

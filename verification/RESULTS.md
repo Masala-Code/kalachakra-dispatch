@@ -32,10 +32,19 @@
   Packaging and JAR contents checked. Reference executor has no JDBC drivers,
   Spring JDBC or persistence module.
 
+## Follow-up local validation — 2026-12-30
+
+The maintainer subsequently confirmed local PostgreSQL/RabbitMQ scheduling of
+10,000 simultaneous jobs, routing across 100 groups, broker outage/restart
+recovery and two active scheduler JVMs sharing PostgreSQL. See the
+[performance and functional test report](../docs/PERFORMANCE-TESTING.md) for
+the measurements, acceptance criteria and reproducible scripts. This is not a
+full native database integration matrix.
+
 ## Not yet verified
 
-Native PostgreSQL/Oracle, RabbitMQ multi-node quorum loss/failover, broker
-restart under load, classic queue mode, production capacity/endurance,
+Full native PostgreSQL integration matrix, native Oracle, RabbitMQ multi-node
+quorum loss/failover, sustained broker restart under load, classic queue mode, production capacity/endurance,
 production ACL/TLS, production log retention/rotation settings, and
 mixed-version rolling upgrades. This release does not promise exactly-once
 external effects. The logging tests are not a security certification of
