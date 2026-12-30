@@ -431,10 +431,9 @@ Hikari pool size is `DB_POOL_SIZE` (default 16).
 | [openapi.json](docs/openapi.json) | Portable OpenAPI definition |
 | [CALENDARS.md](docs/CALENDARS.md) | JSON/CSV/XLSX calendar definitions, revisions and assignments |
 | [COMPOSITION-AND-FORECAST.md](docs/COMPOSITION-AND-FORECAST.md) | Multiple calendars and forecast |
-| [POLICIES.md](docs/POLICIES.md) | Trigger, window, overlap, misfire policies and controlled recovery |
 | [EXECUTION-API.md](docs/EXECUTION-API.md) | Tenant executor configuration, protocol and result reporting |
 | [BROKER.md](docs/BROKER.md) | Queue topology, RabbitMQ configuration and retry/DLQ |
-| [OPERATIONAL-BEHAVIOUR.md](docs/OPERATIONAL-BEHAVIOUR.md) | Failure, downtime, recovery, audit and HA scenarios |
+| [OPERATIONAL-BEHAVIOUR.md](docs/OPERATIONAL-BEHAVIOUR.md) | Scheduling policies, configuration examples, misfires, recovery, audit and HA scenarios |
 | [LOGGING.md](docs/LOGGING.md) | Log levels, correlation, configuration and troubleshooting |
 | [Verification results](verification/RESULTS.md) | Actual test outcomes, reproducibility and limitations |
 

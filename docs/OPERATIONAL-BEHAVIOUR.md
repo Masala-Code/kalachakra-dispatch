@@ -1,10 +1,11 @@
 # Kalachakra Dispatch — Operational behaviour
 
 **Applies to v0.22.0.** This is an operator's scenario guide, describing the
-current implementation rather than proposed capabilities. For configuration
-syntax see [POLICIES.md](POLICIES.md), for REST calls see
+current scheduling policies, configuration and runtime behaviour rather than
+proposed capabilities. For the complete REST contract see
 [API-REFERENCE.md](API-REFERENCE.md), and for internal design see
-[ARCHITECTURE.md](ARCHITECTURE.md). Operational log events, levels and troubleshooting are documented in [LOGGING.md](LOGGING.md).
+[ARCHITECTURE.md](ARCHITECTURE.md). Operational log events, levels and
+troubleshooting are documented in [LOGGING.md](LOGGING.md).
 
 ## 1. Normal operation and deployment roles
 
@@ -84,7 +85,12 @@ FIXED_RATE work before calculating the next occurrence.
 
 Audit actions emitted during recovery include SKIPPED, FIRED_LATE, COALESCED,
 CATCH_UP_LIMIT, TOO_LATE and HELD. Release/drop adds RELEASED or DROPPED.
-Skipped ranges are summarized, not necessarily one audit row per missed slot.
+Skipped ranges are summarized from the first omitted candidate through the
+observed cutoff; they are not exact occurrence counts or necessarily one audit
+row per missed slot. Scheduling recovery audit is recorded in the same
+transaction as schedule advancement and fire creation; release/drop audit is
+atomic with the outbox outcome. Window/overlap skips at claim are recorded in
+execution history.
 PAUSED_SKIPPED is defined in the enum but the current resume implementation
 does not emit that audit action.
 
@@ -99,6 +105,8 @@ does not emit that audit action.
 An outstanding held FIXED_DELAY occurrence is an exception: it blocks its
 next recurring occurrence until released and completed, or dropped. Held
 records are handled individually; there is no automatic bulk-release API.
+Maximum lateness applies at scheduling/recovery, not again after broker delays;
+the execution window is checked at claim.
 
 ## 3. Next occurrence and overlap
 
@@ -112,7 +120,9 @@ when the 13:00 occurrence is delivered to a tenant executor.
 | WAIT | One live execution lease per job; return BUSY and defer until lease capacity opens. |
 | SKIP | One live lease per job; excess pending/expired-lease occurrence is marked SKIPPED on claim. |
 
-These rules operate at claim time, not fire creation. A blocked occurrence
+These rules operate at claim time, not fire creation. A database transaction
+locks the schedule and execution rows before counting live leases and claiming,
+including retry claims across separate tenant executors. A blocked occurrence
 may be delivered again; requeue order is not guaranteed FIFO. A lease expiry
 is not a guarantee that an old process has physically stopped. No central
 group-level concurrency or priority is implemented.
@@ -130,6 +140,12 @@ For FIXED_DELAY, the persisted nextFire is a far-future sentinel while waiting
 for its specific execution ID. The same sentinel can mean a consumed ONCE
 trigger or calendar dormancy; inspect trigger settings and waitingFire.
 Manually triggered work does not satisfy the fixed-delay waiting condition.
+Calendar and window constraints also apply to non-cron triggers. All intervals
+are in milliseconds; FIXED_RATE and FIXED_DELAY accept 1,000–31,536,000,000.
+ONCE uses a specified UTC instant and interval 0; CRON uses a null start and
+interval 0. Each job has exactly one trigger. Initial job creation requires a
+cron expression; use the trigger-type API to replace it. The ordinary schedule
+PUT resets the trigger to CRON.
 
 ## 4. User actions, calendars and execution windows
 
@@ -159,6 +175,24 @@ Manually triggered work does not satisfy the fixed-delay waiting condition.
 | DST spring-forward nonexistent local time | Skip that cron wall-clock occurrence. |
 | DST fall-back repeated local time | Use earlier offset; one occurrence for that repeated local time. |
 | Forecast | Read-only; no fire/outbox rows. Predicts eligible schedule times, not guaranteed actual executor capacity or start times. |
+
+### Business calendar configuration
+
+Calendar revisions are named, immutable and tenant-scoped at the REST boundary.
+Define working weekdays, holiday exceptions, forced working days and the fiscal
+start month using JSON, CSV or Excel. Calendar rules evaluate dates in the job's
+timezone. Use a daily cron, such as `0 9 * * *`, for LAST_BUSINESS_DAY, or
+PRECEDING_BUSINESS_DAY / FOLLOWING_BUSINESS_DAY for explicit adjustment of a
+fixed-hour/minute cron occurrence. A single-calendar configuration without an
+eligible candidate can be rejected after the bounded search (10 years or 36,600
+candidate iterations). See [Business calendars](CALENDARS.md) and
+[Composition and forecast](COMPOSITION-AND-FORECAST.md) for details.
+
+### Execution window configuration
+
+The local-time window is start-inclusive and end-exclusive (`[start, end)`),
+including overnight windows. Setting both start and end to null clears the
+constraint. Claim-time checks use the current time in the job timezone.
 
 ## 5. Outbox and broker scenarios
 
@@ -250,7 +284,11 @@ rate limit, and the scheduler batch limits schedules, not total recovered fires.
 ## 9. Operator checks and example API calls
 
 Use the actual tenant/job IDs. Management endpoints require deployment-level
-authentication; executor callbacks use tenant bearer credentials.
+authentication; executor callbacks use tenant bearer credentials. Create the
+tenant, execution group and job first (see [Quick start](QUICKSTART.md)). Use
+`startPaused: true` to configure policies before enabling a job; resume when
+ready. Policy updates are separate versioned atomic requests; reread on a
+conflict before retrying.
 
 ```bash
 BASE=http://127.0.0.1:8080/api/tenants/finance
@@ -260,10 +298,28 @@ curl "$BASE/jobs/report/executions?limit=100"    # execution history
 curl "$BASE/jobs/report/executions/EXECUTION_ID/attempts"
 curl "$BASE/executors"                          # last-seen signals
 
+# Define and assign a simple calendar
+curl -X POST "$BASE/calendars" -H 'Content-Type: application/json' \
+  -d '{"id":"india-2027","workingDays":["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"],"holidays":["2027-01-26"],"workingOverrides":[],"fiscalYearStartMonth":4}'
+curl -X PUT "$BASE/jobs/report/calendar" -H 'Content-Type: application/json' \
+  -d '{"id":"india-2027","rule":"LAST_BUSINESS_DAY"}'
+# Clear simple calendar assignment with {"id":null,"rule":null}.
+# Use the calendar and composition guides for the versioned API.
+
+# Set execution window and trigger type (independent examples)
+curl -X PUT "$BASE/jobs/report/window" -H 'Content-Type: application/json' \
+  -d '{"start":"08:00","end":"18:00"}'
+curl -X PUT "$BASE/jobs/report/trigger-type" -H 'Content-Type: application/json' \
+  -d '{"type":"FIXED_RATE","start":"2027-01-04T03:30:00Z","intervalMs":3600000}'
+
 curl -X PUT "$BASE/jobs/report/recovery" -H 'Content-Type: application/json' \
   -d '{"policy":"CATCH_UP","catchUpLimit":2,"maxLatenessMs":5400000}'
 curl -X PUT "$BASE/jobs/report/overlap" -H 'Content-Type: application/json' \
   -d '{"policy":"WAIT","concurrency":1}'
+# Alternative recovery policy: hold overdue work for operator review
+curl -X PUT "$BASE/jobs/report/recovery" -H 'Content-Type: application/json' \
+  -d '{"policy":"HOLD","catchUpLimit":5,"maxLatenessMs":86400000}'
+# Release or drop an actual HELD execution ID:
 curl -X POST "$BASE/jobs/report/executions/EXECUTION_ID/release"
 # Alternatively drop the held occurrence:
 # curl -X POST "$BASE/jobs/report/executions/EXECUTION_ID/drop"
