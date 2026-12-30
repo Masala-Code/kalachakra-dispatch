@@ -155,14 +155,6 @@ All packages use `io.kalachakra.dispatch`.
 | dispatch-transport | transport |
 | tenant-executor | executor |
 
-The core engine depends on `ScheduleRepository`, not the JDBC implementation. The
-persistence adapter owns the transactional insert hook so job/schedule creation and
-schedule/fire/outbox state changes remain atomic. The core has no JDBC or Spring
-imports and no checked SQL exceptions. CalendarInput and
-identifier validation live in the pure domain; Excel/CSV parsing stays in app.calendar.
-The publisher performs one batch, while the Spring lifecycle starts/stops its
-periodic thread. The scheduler cycle likewise runs independently of Spring.
-
 ## Build
 
 Full JDK 21 and Maven 3.9+:
