@@ -393,10 +393,6 @@ Hikari pool size is `DB_POOL_SIZE` (default 16).
 | EXECUTORS | Optional worker heartbeat registry |
 | MISFIRE_AUDIT | Missed occurrence / release or drop history |
 
-13 tables. Prior group concurrency and job priority columns are removed.
-No forecast table; predictions are read-only. Retry limits are part of the
-job metadata, while the retry decision and delay are tenant-owned.
-
 ## Scheduling functionality
 
 - Five-field UNIX cron with day-of-month/day-of-week OR semantics when both are
