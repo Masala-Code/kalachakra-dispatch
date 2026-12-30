@@ -23,6 +23,7 @@ import java.util.*;
 @Configuration
 public class OpenApiConfiguration {
     private static final String SECURITY="tenantBearer";
+    private static final String EVENT_SECURITY="eventBearer";
     private static final String UUID_EXAMPLE="12345678-1234-4abc-8abc-1234567890ab";
 
     @Bean OpenAPI schedulerOpenApi(){
@@ -31,7 +32,9 @@ public class OpenApiConfiguration {
                 .description("UNIX cron scheduling, business calendars, forecasting and tenant execution callbacks. Management routes require deployment-level access control. Executor callbacks require a tenant bearer secret."))
             .components(new Components().addSecuritySchemes(SECURITY,new SecurityScheme()
                 .type(SecurityScheme.Type.HTTP).scheme("bearer")
-                .description("Tenant executor secret configured on the server; not the execution claim token.")));
+                .description("Tenant executor secret configured on the server; not the execution claim token."))
+                .addSecuritySchemes(EVENT_SECURITY,new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer")
+                    .description("Tenant event producer secret (kalachakra.event-tokens); separate from executor credentials.")));
     }
 
     @Bean OpenApiCustomizer schedulerApiExamples(ObjectMapper mapper)throws IOException{
@@ -48,8 +51,8 @@ public class OpenApiConfiguration {
                 operation.setSummary(entry.path("summary").asText());
                 operation.setDescription(entry.path("description").asText());
                 operation.setTags(List.of(entry.path("tag").asText()));
-                if(entry.path("security").asBoolean()){
-                    operation.setSecurity(List.of(new SecurityRequirement().addList(SECURITY)));
+                if(entry.path("security").asBoolean()||entry.path("eventSecurity").asBoolean()){
+                    operation.setSecurity(List.of(new SecurityRequirement().addList(entry.path("eventSecurity").asBoolean()?EVENT_SECURITY:SECURITY)));
                     if(operation.getParameters()!=null)
                         operation.getParameters().removeIf(p->"Authorization".equalsIgnoreCase(p.getName()));
                 }
@@ -57,7 +60,7 @@ public class OpenApiConfiguration {
                     if(entry.path("parameters").has(p.getName()))p.setExample(mapper.convertValue(entry.path("parameters").get(p.getName()),Object.class));
                     else if("path".equals(p.getIn()))p.setExample(switch(p.getName()){
                         case "tenant"->"finance";case "job"->"report";case "calendar"->"india-v1";
-                        case "id","execution"->UUID_EXAMPLE;default->"example";
+                        case "id","execution"->UUID_EXAMPLE;case "eventId"->"FILE-001";default->"example";
                     });
                 }
                 if(entry.has("body")&&operation.getRequestBody()!=null){
@@ -101,7 +104,7 @@ public class OpenApiConfiguration {
                         case "400"->"Invalid request";
                         case "401"->"Missing or incorrect tenant bearer token";
                         case "404"->"Resource not found or outside tenant";
-                        case "409"->entry.path("security").asBoolean()?"Stale claim or conflicting outcome":"Duplicate, invalid reference or concurrent change";
+                        case "409"->entry.path("eventSecurity").asBoolean()?"Event ID conflict or schedule version changed":entry.path("security").asBoolean()?"Stale claim or conflicting outcome":"Duplicate, invalid reference or concurrent change";
                         case "503"->"Database error";
                         default->"Request failed";
                     }));

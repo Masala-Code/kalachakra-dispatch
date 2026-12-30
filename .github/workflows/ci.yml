@@ -1,7 +1,7 @@
 name: Java CI
 on:
   push:
-    branches: [main]
+    branches: [main, validation/event-triggers]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -51,3 +51,9 @@ jobs:
         run: python3 scripts/ha-smoke.py
       - name: HTTP-only dispatch smoke test
         run: python3 scripts/http-smoke.py
+
+      - name: Save generated OpenAPI
+        uses: actions/upload-artifact@v4
+        with:
+          name: event-openapi
+          path: docs/openapi.json

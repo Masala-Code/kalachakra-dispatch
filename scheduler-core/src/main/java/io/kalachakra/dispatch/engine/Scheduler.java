@@ -35,6 +35,22 @@ public final class Scheduler {
         String normalized=cron.validate(expression);
         return new Schedule(id,normalized,zone,policy,limit,paused,cron.next(normalized,zone,db.now()),0);
     }
+    /** Prepare an event-only schedule, with no time-based occurrence. */
+    public Schedule prepareEvent(String id,String eventName,ZoneId zone,boolean paused){
+        if(id==null||!id.matches("[A-Za-z0-9_.-]{1,128}"))throw new IllegalArgumentException("Invalid schedule ID");
+        return new Schedule(id,null,Objects.requireNonNull(zone),Schedule.MisfirePolicy.SKIP,1,paused,
+            ScheduleSettings.NEVER,0,null,null,ScheduleSettings.defaults().event(eventName));
+    }
+    /** Evaluate one received event using the existing calendar and schedule CAS. */
+    public Optional<Fire> triggerEvent(Schedule x,String receiptId,Instant receivedAt){
+        if(x.settings().trigger()!=ScheduleSettings.Trigger.EVENT)throw new ConcurrentModificationException("Event trigger changed");
+        if(x.paused())return Optional.empty();
+        var calendar=resolveCalendar(x);
+        if(calendar!=null&&!calendar.allows(receivedAt.atZone(x.zone()).toLocalDate(),x.calendarRule()))return Optional.empty();
+        var event=new Fire(UUID.randomUUID().toString(),x.id(),receivedAt,receivedAt,Fire.Kind.EVENT,Objects.requireNonNull(receiptId));
+        checkedChange(x,advance(x,false,ScheduleSettings.NEVER),List.of(event));
+        return Optional.of(event);
+    }
     private Schedule get(String id){return db.get(id).orElseThrow(()->new NoSuchElementException(id));}
     private Schedule advance(Schedule x,boolean paused,Instant next){
         return new Schedule(x.id(),x.cron(),x.zone(),x.policy(),x.catchUpLimit(),paused,next,x.version()+1,x.calendarId(),x.calendarRule(),x.settings(),x.calendarComposition());
@@ -151,15 +167,27 @@ public final class Scheduler {
     }
     public Schedule setRecovery(String id,Schedule.MisfirePolicy policy,int catchUpLimit,long maxLatenessMs){
         if(policy==null||catchUpLimit<1||catchUpLimit>1000)throw new IllegalArgumentException("Invalid recovery policy/limit");
-        var x=get(id);var changed=new Schedule(x.id(),x.cron(),x.zone(),policy,catchUpLimit,x.paused(),x.nextFire(),x.version()+1,x.calendarId(),x.calendarRule(),x.settings().recovery(maxLatenessMs),x.calendarComposition());
+        var x=get(id);if(x.settings().trigger()==ScheduleSettings.Trigger.EVENT)throw new IllegalArgumentException("EVENT has no misfire policy");var changed=new Schedule(x.id(),x.cron(),x.zone(),policy,catchUpLimit,x.paused(),x.nextFire(),x.version()+1,x.calendarId(),x.calendarRule(),x.settings().recovery(maxLatenessMs),x.calendarComposition());
         checkedChange(x,changed,List.of());LOG.info("recovery_policy_changed scheduleId={} policy={} catchUpLimit={} maxLatenessMs={}",id,policy,catchUpLimit,maxLatenessMs);return changed;
     }
     private Schedule withSettings(Schedule x,ScheduleSettings settings,Instant next){
         return new Schedule(x.id(),x.cron(),x.zone(),x.policy(),x.catchUpLimit(),x.paused(),next,x.version(),x.calendarId(),x.calendarRule(),settings,x.calendarComposition());
     }
     public Schedule setTrigger(String id,ScheduleSettings.Trigger type,Instant start,long intervalMs){
+        return setTrigger(id,type,start,intervalMs,null);
+    }
+    public Schedule setTrigger(String id,ScheduleSettings.Trigger type,Instant start,long intervalMs,String eventName){
         var x=get(id);
         if(x.settings().waitingFire()!=null)throw new IllegalArgumentException("Cannot replace trigger while fixed delay execution is pending");
+        if(type==ScheduleSettings.Trigger.EVENT){
+            if(start!=null||intervalMs!=0)throw new IllegalArgumentException("EVENT has no time or interval");
+            var event=new Schedule(x.id(),null,x.zone(),Schedule.MisfirePolicy.SKIP,1,x.paused(),ScheduleSettings.NEVER,x.version()+1,
+                x.calendarId(),x.calendarRule(),x.settings().event(eventName).recovery(0),x.calendarComposition());
+            validateAdjustment(event);checkedChange(x,event,List.of());
+            LOG.info("event_trigger_configured scheduleId={} eventName={}",id,eventName);return event;
+        }
+        if(eventName!=null||type==null)throw new IllegalArgumentException("Invalid trigger");
+        if(type==ScheduleSettings.Trigger.CRON&&x.cron()==null)throw new IllegalArgumentException("Supply cron through schedule replacement");
         var changed=withSettings(advance(x,x.paused(),x.nextFire()),x.settings().trigger(type,start,intervalMs),x.nextFire());
         Instant first=type==ScheduleSettings.Trigger.CRON?next(changed,db.now()):next(changed,start.minusMillis(1));
         if(first.equals(ScheduleSettings.NEVER))throw new IllegalArgumentException("Trigger has no eligible first occurrence");
@@ -173,6 +201,7 @@ public final class Scheduler {
     }
     private Instant candidate(Schedule x,Instant after){
         var p=x.settings();return switch(p.trigger()){
+            case EVENT -> ScheduleSettings.NEVER;
             case CRON -> cron.next(x.cron(),x.zone(),after);
             case ONCE -> p.anchor().isAfter(after)?p.anchor():ScheduleSettings.NEVER;
             case FIXED_RATE -> {
@@ -197,6 +226,7 @@ public final class Scheduler {
     private Instant next(Schedule x,Instant after){return next(x,after,resolveCalendar(x));}
     private Instant next(Schedule x,Instant after,BusinessCalendar calendar){
         validateAdjustment(x);
+        if(x.settings().trigger()==ScheduleSettings.Trigger.EVENT)return ScheduleSettings.NEVER;
         if(calendar!=null&&calendar.expiredOn(after.atZone(x.zone()).toLocalDate()))return ScheduleSettings.NEVER;
         if(calendar!=null&&(x.calendarRule()==BusinessCalendar.Rule.PRECEDING_BUSINESS_DAY||x.calendarRule()==BusinessCalendar.Rule.FOLLOWING_BUSINESS_DAY))
             return adjustedNext(x,calendar,after);
@@ -227,8 +257,9 @@ public final class Scheduler {
     }
     private void validateAdjustment(Schedule x){
         if(x.calendarRule()==BusinessCalendar.Rule.PRECEDING_BUSINESS_DAY||x.calendarRule()==BusinessCalendar.Rule.FOLLOWING_BUSINESS_DAY){
+            if(x.settings().trigger()!=ScheduleSettings.Trigger.CRON||x.cron()==null)throw new IllegalArgumentException("Business-day adjustment requires cron");
             var fields=x.cron().split(" ");
-            if(x.settings().trigger()!=ScheduleSettings.Trigger.CRON||!fields[0].matches("[0-9]+")||!fields[1].matches("[0-9]+"))
+            if(!fields[0].matches("[0-9]+")||!fields[1].matches("[0-9]+"))
                 throw new IllegalArgumentException("Business-day adjustment requires cron with a single daily hour and minute");
         }
     }
@@ -289,6 +320,7 @@ public final class Scheduler {
         for(var x:schedules){
             var type=x.settings().trigger();
             if(x.paused()){notes.add(new ForecastNote(x.id(),x.version(),"PAUSED"));continue;}
+            if(type==ScheduleSettings.Trigger.EVENT){notes.add(new ForecastNote(x.id(),x.version(),"WAITING_FOR_EVENT"));continue;}
             if(x.settings().waitingFire()!=null){notes.add(new ForecastNote(x.id(),x.version(),"WAITING_FOR_COMPLETION"));continue;}
             if(x.nextFire().equals(ScheduleSettings.NEVER)){notes.add(new ForecastNote(x.id(),x.version(),"NO_PENDING_OCCURRENCE"));continue;}
             if(type==ScheduleSettings.Trigger.FIXED_DELAY)notes.add(new ForecastNote(x.id(),x.version(),"FIXED_DELAY_NEXT_ONLY"));

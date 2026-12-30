@@ -6,6 +6,7 @@ import io.kalachakra.dispatch.domain.*;
 import io.kalachakra.dispatch.engine.Scheduler;
 import io.kalachakra.dispatch.persistence.jdbc.JdbcStore;
 import org.springframework.dao.DataRetrievalFailureException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.JdbcTransactionManager;
@@ -80,6 +81,10 @@ public final class PlatformStore {
         return createJob(job,cron,zone,policy,catchUp,false);
     }
     public Schedule createJob(Job job,String cron,ZoneId zone,Schedule.MisfirePolicy policy,int catchUp,boolean startPaused) {
+        return createJob(job,cron,zone,policy,catchUp,startPaused,null);
+    }
+    public Schedule createJob(Job job,String cron,ZoneId zone,Schedule.MisfirePolicy policy,int catchUp,boolean startPaused,String eventName) {
+        if(eventName!=null&&cron!=null)throw new IllegalArgumentException("EVENT and cron are mutually exclusive");
         String id=scheduleId(job.tenantId(),job.jobId());
         boolean http=job.dispatchType()==DispatchType.HTTP;
         if(http){
@@ -96,7 +101,7 @@ public final class PlatformStore {
         if(payload==null||payload.isEmpty()||payload.length()>2000||job.maxAttempts()<1||job.maxAttempts()>10)
             throw new IllegalArgumentException("Invalid payload (1-2000 characters), or maxAttempts (1-10)");
         var spec=job.http();
-        var schedule=scheduler.prepare(id,cron,zone,policy,catchUp,startPaused);
+        var schedule=eventName==null?scheduler.prepare(id,cron,zone,policy,catchUp,startPaused):scheduler.prepareEvent(id,eventName,zone,startPaused);
         schedules.insert(schedule,s -> named.update("""
             INSERT INTO jobs(schedule_id,tenant_id,job_id,group_id,handler,payload,max_attempts,
                 dispatch_type,http_url,http_method,http_timeout_seconds,http_auth_ref,http_idempotent,http_callback_seconds)
@@ -119,6 +124,60 @@ public final class PlatformStore {
         var ids=jdbc.query("SELECT schedule_id FROM jobs WHERE tenant_id=? ORDER BY job_id",
             ps -> { ps.setString(1,tenantId); ps.setMaxRows(maxRows); }, (r,n) -> r.getString(1));
         var result=new ArrayList<Schedule>();for(var id:ids)schedules.get(id).ifPresent(result::add);return result;
+    }
+    public record EventResult(EventReceipt receipt,boolean duplicate){}
+    public record EventExecution(String executionId,String scheduleId,String status,DispatchType dispatchType){}
+    public record EventDetails(EventReceipt receipt,List<EventExecution> executions){}
+    private EventReceipt readReceipt(ResultSet r,int row)throws SQLException{
+        return new EventReceipt(r.getString("id"),r.getString("tenant_id"),r.getString("event_id"),r.getString("event_name"),r.getString("source"),
+            Instant.ofEpochMilli(r.getLong("received_at")),r.getInt("matched_jobs"),r.getInt("triggered_jobs"),r.getInt("skipped_jobs"));
+    }
+    private Optional<EventReceipt> receipt(String tenant,String eventId){
+        return optionalResult(jdbc.query("SELECT * FROM event_receipts WHERE tenant_id=? AND event_id=?",this::readReceipt,tenant,eventId));
+    }
+    private EventResult duplicate(EventReceipt receipt,String name,String source){
+        if(!receipt.eventName().equals(name)||!receipt.source().equals(source))
+            throw new ConcurrentModificationException("Event ID already used with different content");
+        return new EventResult(receipt,true);
+    }
+    /** The receipt, matched fires and existing outbox hooks commit as one transaction. */
+    public EventResult submitEvent(String tenant,String eventId,String name,String source){
+        identifier(tenant);identifier(eventId);identifier(name);identifier(source);
+        requireTenant(tenant);
+        try {
+            EventResult result=transactions.execute(tx -> {
+                var previous=receipt(tenant,eventId);
+                if(previous.isPresent())return duplicate(previous.get(),name,source);
+                var id=UUID.randomUUID().toString();
+                Instant received=Instant.ofEpochMilli(now());
+                jdbc.update("INSERT INTO event_receipts(id,tenant_id,event_id,event_name,source,received_at,matched_jobs,triggered_jobs,skipped_jobs) VALUES(?,?,?,?,?,?,0,0,0)",
+                    id,tenant,eventId,name,source,received.toEpochMilli());
+                var matches=schedules.eventSchedules(tenant,name,1001);
+                if(matches.size()>1000)throw new IllegalArgumentException("Maximum 1000 matching jobs per event");
+                int fired=0;
+                for(var schedule:matches)if(scheduler.triggerEvent(schedule,id,received).isPresent())fired++;
+                jdbc.update("UPDATE event_receipts SET matched_jobs=?,triggered_jobs=?,skipped_jobs=? WHERE id=?",matches.size(),fired,matches.size()-fired,id);
+                return new EventResult(new EventReceipt(id,tenant,eventId,name,source,received,matches.size(),fired,matches.size()-fired),false);
+            });
+            LOG.info("event_received tenant={} eventId={} eventName={} duplicate={} matched={} triggered={} skipped={}",tenant,eventId,name,result.duplicate(),result.receipt().matchedJobs(),result.receipt().triggeredJobs(),result.receipt().skippedJobs());
+            return result;
+        }catch(DuplicateKeyException ex){
+            // Another node may have committed the same ID. Read only AFTER rollback.
+            return receipt(tenant,eventId).map(r->duplicate(r,name,source)).orElseThrow(()->ex);
+        }
+    }
+    public List<EventReceipt> events(String tenant,int limit){
+        requireTenant(tenant);
+        if(limit<1||limit>1000)throw new IllegalArgumentException("limit 1..1000");
+        return jdbc.query("SELECT * FROM event_receipts WHERE tenant_id=? ORDER BY received_at DESC,id",
+            ps->{ps.setString(1,tenant);ps.setMaxRows(limit);},this::readReceipt);
+    }
+    public EventDetails event(String tenant,String eventId){
+        requireTenant(tenant);identifier(eventId);
+        var receipt=receipt(tenant,eventId).orElseThrow(NoSuchElementException::new);
+        var executions=jdbc.query("SELECT e.id,e.schedule_id,e.status,e.dispatch_type FROM fires f JOIN executions e ON e.id=f.id WHERE f.event_receipt_id=? ORDER BY e.schedule_id",
+            (r,n)->new EventExecution(r.getString(1),r.getString(2),r.getString(3),DispatchType.valueOf(r.getString(4))),receipt.id());
+        return new EventDetails(receipt,executions);
     }
     private void onFire(Fire f) {
         // Hook runs inside JdbcStore.change's transaction, on the same DataSource.
