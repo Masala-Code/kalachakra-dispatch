@@ -482,7 +482,7 @@ Kalachakra is actively evolving with a continued focus on simplicity, reliabilit
 operational resilience and enterprise readiness.
 
 The [development roadmap](docs/ROADMAP.md) tracks upcoming capabilities, including
-dependency-aware job scheduling, a web-based management console, SLA monitoring
+dependency-aware job scheduling, a web-based management console, deadline alerts and tracking
 and further performance and resilience validation.
 
 ### Stay connected
