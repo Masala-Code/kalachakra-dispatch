@@ -25,6 +25,7 @@ For security vulnerability reporting, please follow the [security policy](SECURI
 [Architecture](docs/ARCHITECTURE.md) ·
 [Enterprise use cases](docs/ENTERPRISE_USE_CASES.md) ·
 [Cyber hygiene](docs/CYBER_HYGIENE.md) ·
+[Roadmap](docs/ROADMAP.md) ·
 [Download v0.22.0](https://github.com/Masala-Code/kalachakra-dispatch/releases/tag/v0.22.0)
 
 ## Get started in five minutes
@@ -451,6 +452,7 @@ These local measurements are not a production SLA or a job-execution benchmark.
 | [OPERATIONAL-BEHAVIOUR.md](docs/OPERATIONAL-BEHAVIOUR.md) | Scheduling policies, configuration examples, misfires, recovery, audit and HA scenarios |
 | [LOGGING.md](docs/LOGGING.md) | Log levels, correlation, configuration and troubleshooting |
 | [PERFORMANCE-TESTING.md](docs/PERFORMANCE-TESTING.md) | Local 10,000-job benchmark, routing, broker recovery, active-active acquisition and reproducible scripts |
+| [ROADMAP.md](docs/ROADMAP.md) | Upcoming capabilities, design priorities and delivered milestones |
 | [Verification results](verification/RESULTS.md) | Actual test outcomes, reproducibility and limitations |
 
 Monitor `/actuator/health`, `/actuator/metrics` and `/actuator/prometheus`
@@ -473,6 +475,23 @@ per-group RabbitMQ delay queue; quorum mode uses at-least-once dead-lettering.
 Classic mode has weaker broker-side dead-letter guarantees. See [broker guide](docs/BROKER.md).
 See verification/RESULTS.md for actual test outcomes and remaining validations.
 
+
+## What's next?
+
+Kalachakra is actively evolving with a continued focus on simplicity, reliability,
+operational resilience and enterprise readiness.
+
+The [development roadmap](docs/ROADMAP.md) tracks upcoming capabilities, including
+dependency-aware job scheduling, a web-based management console, SLA monitoring
+and further performance and resilience validation.
+
+### Stay connected
+
+- **Star** the repository if you find Kalachakra useful or interesting.
+- **Watch → Releases only** to receive notifications about new releases, or watch
+  all activity to follow ongoing development.
+- **Share your feedback and suggestions** with the maintainer using the contact
+  details above.
 
 ## Contributing, security and license
 
