@@ -83,10 +83,10 @@ through an authenticated, language-independent execution API.
 - **Practical reliability:** confirmed at-least-once publishing, bounded
   recovery, fenced claims, delayed retries and an execution/audit ledger.
   Duplicate delivery remains possible; tenant handlers must be idempotent.
-- **Focused infrastructure:** A lightweight JVM application backed by PostgreSQL or Oracle,
-  with RabbitMQ required only for MQ dispatch. Configurable runtime roles and fewer
-  required infrastructure components simplify deployment and reduce operational overhead.
-  Local scheduler/API development needs only the JVM and embedded H2.
+- **Focused infrastructure / low operational footprint:** A lightweight JVM application
+  backed by PostgreSQL or Oracle, with RabbitMQ required only for MQ dispatch.
+  Fewer infrastructure components, simpler deployments, easier upgrades and reduced
+  operational overhead. Local scheduler/API development needs only the JVM and embedded H2.
 - **Job Dispatch:** Choose `MQ` (default) or `HTTP` when defining a job. The same scheduler and transactional outbox serve both paths. An independent HTTP dispatcher invokes tenant-approved microservice endpoints without RabbitMQ or a tenant executor, tracks success/failure and supports authenticated asynchronous completion. Existing MQ jobs work as before. See the [HTTP dispatch guide](docs/HTTP-DISPATCH.md) for configuration, examples and existing database upgrades. This feature is available from source on main; the published v0.22.0 binary remains unchanged.
 
 These are design properties, not performance or availability benchmarks.
