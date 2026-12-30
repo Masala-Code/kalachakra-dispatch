@@ -377,10 +377,6 @@ Set `INITIALIZE_H2=false` for external databases and supply `SCHEDULER_JDBC_URL`
 Default local H2 initializes automatically; no manual install is necessary.
 Hikari pool size is `DB_POOL_SIZE` (default 16).
 
-The consolidated schema is unchanged from 0.21.0. It is not an upgrade
-script; do not run the PostgreSQL/Oracle scripts against an existing populated schema.
-No migration is supplied for incomplete or older installations.
-
 | Table | Purpose |
 |---|---|
 | TENANTS | Tenant registration |
