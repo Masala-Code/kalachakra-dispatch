@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/kalachakra-logo-dark.png">
+  <img alt="Kalachakra Dispatch — Wheel of Time" src="assets/kalachakra-logo.png" width="390">
+</picture>
+
 # Kalachakra Dispatch 0.22.0
 
 [![Java CI](https://github.com/Masala-Code/kalachakra-dispatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Masala-Code/kalachakra-dispatch/actions/workflows/ci.yml)
@@ -7,6 +12,28 @@
 **Simple scheduling. Reliable dispatch.** A Java 21, UNIX Cron Styled, multi-tenant distributed scheduler with durable message-driven dispatch. On-premises or cloud-neutral deployment; no Quartz, DAGs, workflows, or multi-trigger jobs.
 
 **Why Kalachakra?** Kalachakra (कालचक्र) means **“wheel of time”** in Sanskrit. The name reflects the recurring rhythm of cron schedules and the separation of scheduling from execution: *You define time. Kalachakra takes care of dispatch. Tenants execute.*
+
+**[Five-minute quick start](docs/QUICKSTART.md)** ·
+[Architecture](docs/ARCHITECTURE.md) ·
+[Enterprise use cases](docs/ENTERPRISE_USE_CASES.md) ·
+[Cyber hygiene](docs/CYBER_HYGIENE.md) ·
+[Download v0.22.0](https://github.com/Masala-Code/kalachakra-dispatch/releases/tag/v0.22.0)
+
+## Get started in five minutes
+
+Java 21 and curl are all you need for the local scheduling demo:
+
+```sh
+curl -fL -o scheduler-app-0.22.0.jar https://github.com/Masala-Code/kalachakra-dispatch/releases/download/v0.22.0/scheduler-app-0.22.0.jar
+java -jar scheduler-app-0.22.0.jar
+```
+
+Open [Swagger UI](http://localhost:8080/swagger-ui.html) or follow the
+[step-by-step quick start](docs/QUICKSTART.md) to create a tenant, group and job,
+trigger it immediately and inspect its execution history. H2 initializes
+automatically; RabbitMQ is optional for this local scheduling-only demo.
+The publisher defaults to disabled, so actual execution requires broker and
+tenant executor setup.
 
 ## How Kalachakra differs
 
@@ -38,15 +65,9 @@ approaches. Kalachakra's distinguishing proposition is their combination with
 focused scheduling, durable per-tenant/group dispatch and tenant-owned execution
 through an authenticated, language-independent execution API.
 
-```mermaid
-flowchart LR
-    S[Scheduler instances] -->|Atomic transaction| D[(Schedule, fire, execution and outbox)]
-    D -->|Acquire pending event| P[Outbox publisher instances]
-    P -->|Confirmed publish| Q[(RabbitMQ tenant/group queue)]
-    Q -->|Consume execution ID| E[Tenant-owned executor]
-    E -->|Claim, renew, report outcome| A[Execution API]
-    A --> D
-```
+![Operating model: management API, scheduler, transactional outbox, publisher, RabbitMQ and tenant-owned execution](assets/architecture-overview.png)
+
+[Deployment and security architecture](docs/ARCHITECTURE.md#2-high-level-architecture-logical)
 
 - **UNIX Cron Styled scheduling:** five-field expressions with business calendars, time
   zones, recovery and forecasting.
@@ -60,6 +81,12 @@ flowchart LR
 - **Tenant-owned execution:** per-tenant/group durable queues keep business
   execution and its infrastructure outside the central scheduler. Consumers
   claim and report through the authenticated API without database credentials.
+- **Cyber hygiene by architecture:** separation of scheduling from privileged
+  business execution reduces the need to centralize tenant credentials.
+  Execution IDs on the broker, tenant-authenticated callbacks and no executor
+  database access support least-privilege deployments. Management access, TLS,
+  queue ACLs and tenant security controls must be configured; this is not a
+  security certification. See [Cyber hygiene](docs/CYBER_HYGIENE.md).
 - **Practical reliability:** confirmed at-least-once publishing, bounded
   recovery, fenced claims, delayed retries and an execution/audit ledger.
   Duplicate delivery remains possible; tenant handlers must be idempotent.
@@ -69,6 +96,19 @@ flowchart LR
 These are design properties, not performance or availability benchmarks.
 Production scaling and external database/HA validation remain outstanding;
 see [verification results](verification/RESULTS.md).
+
+## Enterprise use cases
+
+| Area | Examples |
+|---|---|
+| Cyber hygiene | Authorized vulnerability scans, patch posture, certificate expiry and credential rotation checks |
+| Banking and payments | Settlement dispatch, reconciliation and end-of-day batch jobs |
+| Regulatory reporting | Recurring evidence collection and report generation |
+| Data and infrastructure | Data refresh, backup verification and housekeeping |
+| Cloud and managed services | Tenant-specific operational automation |
+
+Kalachakra schedules and dispatches these workloads; the tenant implements,
+authorizes and executes them. For examples, see [enterprise use cases](docs/ENTERPRISE_USE_CASES.md).
 
 ## Design
 
@@ -395,6 +435,9 @@ job metadata, while the retry decision and delay are tenant-owned.
 
 | Document | Contents |
 |---|---|
+| [QUICKSTART.md](docs/QUICKSTART.md) | Five-minute local scheduling demo |
+| [ENTERPRISE_USE_CASES.md](docs/ENTERPRISE_USE_CASES.md) | Enterprise workload examples |
+| [CYBER_HYGIENE.md](docs/CYBER_HYGIENE.md) | Security boundaries, benefits and deployment responsibilities |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | High-level architecture, key modules and state transitions |
 | [API-REFERENCE.md](docs/API-REFERENCE.md) | All 40 REST operations and curl examples |
 | [openapi.json](docs/openapi.json) | Portable OpenAPI definition |

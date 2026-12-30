@@ -14,6 +14,26 @@ outbox publishing, timezone/DST correctness, audit and optional overlap controls
 
 ## 2. High-level architecture (logical)
 
+### Operating model
+
+![Operating model](../assets/architecture-overview.png)
+
+### Enterprise deployment
+
+![Enterprise deployment architecture](../assets/deployment-architecture.png)
+
+Dashed paths denote authenticated tenant execution callbacks, not direct
+database access. Solid paths depict configuration, acquisition and dispatch.
+
+### Security and trust boundaries
+
+![Security and trust boundaries](../assets/security-architecture.png)
+
+These are logical boundaries, not automatic network segregation. See
+[Cyber hygiene](CYBER_HYGIENE.md) for required deployment controls.
+
+### Logical flow
+
 ```mermaid
 flowchart LR
   U[Operator or tenant management client] --> API[Management and Calendar REST APIs]
