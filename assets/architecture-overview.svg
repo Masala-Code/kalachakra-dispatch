@@ -1,32 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620">
-<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#607C9B"/></marker><style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#102447}.heading{font-size:25px;font-weight:700}.section{font-size:16px;font-weight:700;letter-spacing:1px}.label{font-size:19px;font-weight:700}.sub{font-size:14px}.line{fill:none;stroke:#607C9B;stroke-width:2.4;marker-end:url(#a)}</style></defs>
-<rect width="1000" height="620" rx="16" fill="#F8FAFC"/>
-<text class="heading" x="500" y="40" text-anchor="middle">Kalachakra Dispatch | Operating model</text>
-<rect x="325" y="65" width="350" height="46" rx="9" stroke="#A0B0C0" fill="white"/>
-<text x="500" y="94" text-anchor="middle" class="label">Job owner / administrator</text>
-<path class="line" d="M500 111V135"/>
-<rect x="25" y="136" width="950" height="237" rx="14" stroke="#AFC4E0" fill="#EEF4FC"/>
-<text class="section" x="48" y="163">CENTRAL SCHEDULING</text>
-<rect x="365" y="176" width="270" height="43" rx="7" fill="white" stroke="#AFC4E0"/>
-<text class="label" x="500" y="203" text-anchor="middle">Management REST API</text>
-<path class="line" d="M500 219V240"/>
-<rect x="49" y="242" width="235" height="74" rx="8" fill="white" stroke="#AFC4E0"/>
-<text x="166" y="271" text-anchor="middle" class="label">Scheduler instances</text><text x="166" y="294" text-anchor="middle" class="sub">Determine when to fire</text>
-<rect x="365" y="242" width="270" height="74" rx="8" fill="white" stroke="#AFC4E0"/>
-<text x="500" y="271" text-anchor="middle" class="label">Shared database</text><text x="500" y="294" text-anchor="middle" class="sub">Fire + execution + outbox</text>
-<rect x="715" y="242" width="235" height="74" rx="8" fill="white" stroke="#AFC4E0"/>
-<text x="832" y="271" text-anchor="middle" class="label">Outbox publisher</text><text x="832" y="294" text-anchor="middle" class="sub">Confirmed dispatch</text>
-<path class="line" d="M284 279H365"/><path class="line" d="M635 279H715"/>
-<rect x="85" y="329" width="240" height="37" rx="7" fill="white" stroke="#AFC4E0"/>
-<text x="205" y="353" text-anchor="middle" class="label">Execution API</text>
-<path class="line" d="M325 347H500V316"/>
-<path class="line" d="M832 316V406H740"/>
-<rect x="260" y="407" width="480" height="57" rx="10" stroke="#E49A42" fill="#FFF1DB"/>
-<text x="500" y="430" text-anchor="middle" class="label">RabbitMQ | Durable tenant/group queues</text><text x="500" y="451" text-anchor="middle" class="sub">Execution IDs</text>
-<path class="line" d="M500 464V490"/>
-<rect x="25" y="490" width="950" height="104" rx="14" stroke="#97C5B9" fill="#E8F5F0"/>
-<text class="section" x="48" y="516">TENANT-OWNED EXECUTION</text>
-<rect x="320" y="532" width="360" height="46" rx="8" stroke="#97C5B9" fill="white"/>
-<text class="label" x="500" y="552" text-anchor="middle">Tenant executors</text><text class="sub" x="500" y="571" text-anchor="middle">Business code and credentials stay local</text>
-<path class="line" stroke-dasharray="7 5" d="M320 555H100V366"/><text class="sub" x="112" y="476">Claim / renew / report</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650" role="img">
+<title>Kalachakra Dispatch | Operating model</title>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#607c9b"/></marker><marker id="return" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#187765"/></marker></defs>
+<rect width="1000" height="650" rx="16" fill="#F8FAFC"/>
+<text x="500.0" y="38" font-family="DejaVu Sans,Arial,sans-serif" font-size="24" font-weight="700" fill="#102447" text-anchor="middle">Kalachakra Dispatch | Operating model</text>
+<rect x="340" y="56" width="320" height="43" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="500.0" y="83.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Job owner / administrator</text>
+<rect x="25" y="120" width="950" height="294" rx="14" fill="#eef4fc" stroke="#afc4e0"/>
+<text x="43" y="147" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#315e92" text-anchor="start">CENTRAL SCHEDULING AND DISPATCH</text>
+<rect x="365" y="151" width="270" height="42" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="500.0" y="178.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Management REST API</text>
+<path d="M500 99V151" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M500 193V222" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="48" y="222" width="244" height="72" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="170.0" y="255.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Scheduler instances</text>
+<text x="170.0" y="276.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">Determine when to fire</text>
+<rect x="365" y="222" width="270" height="72" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="500.0" y="255.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Shared database</text>
+<text x="500.0" y="276.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">Fire + execution + outbox</text>
+<rect x="708" y="222" width="241" height="72" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="828.5" y="255.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Execution API</text>
+<text x="828.5" y="276.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">Authenticated callbacks</text>
+<path d="M292 258H365" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M708 258H635" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M500 294V310H275V336" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M500 310H725V336" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="125" y="336" width="300" height="58" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="275.0" y="362.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">MQ outbox publisher</text>
+<text x="275.0" y="383.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">Claims MQ events</text>
+<rect x="575" y="336" width="300" height="58" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="725.0" y="362.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">HTTP dispatcher</text>
+<text x="725.0" y="383.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">Claims HTTP events</text>
+<path d="M275 394V435" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="740" y="472" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="700" fill="#187765" text-anchor="start">HTTP request / response</text>
+<rect x="125" y="435" width="300" height="52" rx="9" fill="#fff1db" stroke="#e49a42"/>
+<text x="275.0" y="458.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">RabbitMQ</text>
+<text x="275.0" y="479.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">Durable tenant/group queues</text>
+<rect x="25" y="509" width="950" height="112" rx="14" fill="#e8f5f0" stroke="#97c5b9"/>
+<text x="43" y="536" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#187765" text-anchor="start">TENANT-OWNED EXECUTION</text>
+<rect x="125" y="546" width="300" height="58" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="275.0" y="572.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Tenant executors</text>
+<text x="275.0" y="593.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">Claim / renew / report</text>
+<rect x="575" y="546" width="300" height="58" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="725.0" y="572.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Tenant microservices</text>
+<text x="725.0" y="593.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">Optional completion callback</text>
+<path d="M300 487V546" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M725 394V546" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M425 575H470V320H690V270H708" fill="none" stroke="#187765" stroke-width="2.3" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#return)"/>
+<path d="M875 575H949V294" fill="none" stroke="#187765" stroke-width="2.3" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#return)"/>
+<text x="500" y="642" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#607c9b" text-anchor="middle">Solid: dispatch and database operations  •  Dashed: authenticated execution callbacks</text>
 </svg>

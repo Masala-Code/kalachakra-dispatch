@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img">
+<title>Kalachakra Dispatch</title>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#607c9b"/></marker><marker id="return" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#187765"/></marker></defs>
+<rect width="1280" height="640" rx="16" fill="#fffaf1"/>
+<text x="60" y="100" font-family="DejaVu Sans,Arial,sans-serif" font-size="56" font-weight="700" fill="#102447" text-anchor="start">Kalachakra Dispatch</text>
+<text x="63" y="148" font-family="DejaVu Sans,Arial,sans-serif" font-size="27" font-weight="400" fill="#102447" text-anchor="start">Simple scheduling. Reliable dispatch.</text>
+<rect x="63" y="190" width="1154" height="390" rx="18" fill="#ffffff" stroke="#e8ddcc"/>
+<rect x="102" y="342" width="216" height="76" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="210.0" y="377.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Scheduler</text>
+<text x="210.0" y="398.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">UNIX Cron Styled</text>
+<rect x="380" y="342" width="216" height="76" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="488.0" y="377.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Outbox</text>
+<text x="488.0" y="398.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">Durable dispatch intent</text>
+<path d="M318 380H380" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M596 380H635V292H680" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M635 380V468H680" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="680" y="255" width="220" height="75" rx="9" fill="#fff1db" stroke="#e49a42"/>
+<text x="790.0" y="289.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">RabbitMQ</text>
+<text x="790.0" y="310.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">MQ dispatch</text>
+<rect x="680" y="430" width="220" height="75" rx="9" fill="#e8f5f0" stroke="#97c5b9"/>
+<text x="790.0" y="464.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">HTTP dispatcher</text>
+<text x="790.0" y="485.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#102447" text-anchor="middle">Direct HTTP(S)</text>
+<path d="M900 292H944" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M900 468H944" fill="none" stroke="#607c9b" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="944" y="255" width="240" height="75" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="1064.0" y="298.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Tenant executors</text>
+<rect x="944" y="430" width="240" height="75" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="1064.0" y="473.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Tenant microservices</text>
+<text x="640" y="616" font-family="DejaVu Sans,Arial,sans-serif" font-size="22" font-weight="700" fill="#102447" text-anchor="middle">Open-source distributed scheduler  •  MQ or HTTP per job</text>
+</svg>

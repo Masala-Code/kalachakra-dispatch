@@ -74,7 +74,7 @@ approaches. Kalachakra's distinguishing proposition is their combination with
 focused scheduling, durable per-tenant/group dispatch and tenant-owned execution
 through an authenticated, language-independent execution API.
 
-![Operating model: management API, scheduler, transactional outbox, publisher, RabbitMQ and tenant-owned execution](assets/architecture-overview.png)
+![Operating model: management API, scheduler, transactional outbox, MQ publisher or HTTP dispatcher and tenant-owned execution](assets/architecture-overview.png)
 
 [Deployment and security architecture](docs/ARCHITECTURE.md#2-high-level-architecture-logical)
 
@@ -84,7 +84,7 @@ through an authenticated, language-independent execution API.
   committed atomically. An unavailable broker does not prevent due occurrences
   being persisted while the database is healthy. Publishing resumes after
   recovery; failures may delay delivery.
-- **Independent roles:** deploy scheduler, publisher and execution API together
+- **Independent roles:** deploy scheduler, MQ publisher, HTTP dispatcher and execution API together
   or separately. Multiple instances can acquire work from the shared database
   without a separate leader service. The reference executor is optional.
 - **Tenant-owned execution:** per-tenant/group durable queues keep business
@@ -99,7 +99,7 @@ through an authenticated, language-independent execution API.
 - **Practical reliability:** confirmed at-least-once publishing, bounded
   recovery, fenced claims, delayed retries and an execution/audit ledger.
   Duplicate delivery remains possible; tenant handlers must be idempotent.
-- **Focused infrastructure:** Java, a relational database and RabbitMQ for
+- **Focused infrastructure:** Java and a relational database, with RabbitMQ required only for MQ
   dispatch; local scheduler/API development needs only the JVM and embedded H2.
 - **Job Dispatch:** Choose `MQ` (default) or `HTTP` when defining a job. The same scheduler and transactional outbox serve both paths. An independent HTTP dispatcher invokes tenant-approved microservice endpoints without RabbitMQ or a tenant executor, tracks success/failure and supports authenticated asynchronous completion. Existing MQ jobs work as before. See the [HTTP dispatch guide](docs/HTTP-DISPATCH.md) for configuration, examples and existing database upgrades. This feature is available from source on main; the published v0.22.0 binary remains unchanged.
 
@@ -129,14 +129,19 @@ authorizes and executes them. For examples, see [enterprise use cases](docs/ENTE
 - Tenant workers manage threads, resources and retry decisions; the scheduler records execution attempts. Optional job-level overlap and execution-window constraints are still enforced on claim.
 - Worker uses a tenant-authenticated execution API; **no scheduler database credentials**. Independent reference executor is optional.
 
-```
- SchedulerLifecycle                 OutboxPublisherLifecycle
-       |                                   |
-       +-- Schedules / Fires / Outbox -----+--> RabbitMQ (tenant/group)
-       |                                               |
- Execution API <--- claim, renew, report, heartbeat -- Tenant executor
-       |
- Executions + Execution Attempts
+```mermaid
+flowchart TD
+  SL[SchedulerLifecycle] --> DB[(Schedules / Fires / Executions / Outbox)]
+  DB -->|MQ| MP[OutboxPublisherLifecycle]
+  DB -->|HTTP| HD[HttpDispatcherLifecycle]
+  MP --> MQ[RabbitMQ tenant/group queues]
+  MQ --> W[Tenant executor]
+  HD -->|HTTP request| H[Tenant microservice]
+  H -->|HTTP response| HD
+  HD -->|Record outcome| DB
+  W -->|Claim / renew / report| API[Execution API]
+  H -. Optional completion callback .-> API
+  API --> DB
 ```
 
 ## Maven modules

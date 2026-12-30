@@ -9,12 +9,12 @@ troubleshooting are documented in [LOGGING.md](LOGGING.md).
 
 ## 1. Normal operation and deployment roles
 
-The Spring Boot application starts two independent periodic loops when
+The Spring Boot application can start three independent periodic runtimes when
 enabled. The scheduler uses database time and acquires eligible schedules with
 a version-based compare-and-set (CAS). The outbox publisher acquires publishable
 events with a lease and token. Tenant executors consume their assigned queues,
 claim execution ownership through REST, run business logic and report results.
-They do not access the scheduler database.
+They do not access the scheduler database. HTTP jobs are acquired by the independent HTTP dispatcher and invoke approved tenant endpoints directly; RabbitMQ is not required. HTTP dispatch is a source-build capability.
 
 ```mermaid
 flowchart LR
@@ -22,21 +22,28 @@ flowchart LR
   SL[SchedulerLifecycle] --> SC[SchedulerCycle / Scheduler]
   SC --> DB
   PL[OutboxPublisherLifecycle] --> OP[OutboxPublisher]
-  DB --> OP
+  DB -->|MQ| OP
   OP --> Q[RabbitMQ tenant/group queues]
   Q --> W[Tenant executors]
   W --> EA[Execution API]
+  HL[HttpDispatcherLifecycle] --> HD[HttpDispatcher]
+  DB -->|HTTP| HD
+  HD -->|Request| H[Tenant microservices]
+  H -->|Response| HD
+  HD -->|Record outcome| DB
+  H -. Optional completion callback .-> EA
   EA --> DB
 ```
 
-| Role | SCHEDULER_ENABLED | PUBLISHER_ENABLED |
-|---|---|---|
-| Management/API-only server | false | false |
-| Scheduler | true | false |
-| Publisher | false | true |
-| Combined server | true | true |
+| Role | SCHEDULER_ENABLED | PUBLISHER_ENABLED | HTTP_DISPATCH_ENABLED |
+|---|---|---|---|
+| Management/API-only server | false | false | false |
+| Scheduler | true | false | false |
+| MQ publisher | false | true | false |
+| HTTP dispatcher | false | false | true |
+| Combined server (both modes) | true | true | true |
 
-All four are configurations of the same server JAR. REST endpoints remain
+All five are configurations of the same server JAR. REST endpoints remain
 available on each server; restrict access using deployment infrastructure.
 The optional executor has its own executable JAR.
 
@@ -47,7 +54,8 @@ The optional executor has its own executable JAR.
 | Many jobs due simultaneously | Due schedules are acquired chronologically, with ID as tie-breaker, within batch limits. Independent schedules progress without a global table lock or priority. |
 | Multiple scheduler nodes | Competing nodes may read the same candidate; only the winning version update commits its fire and associated records. |
 | Publisher runs ahead of scheduler | Publisher sees only committed outbox entries; it does not calculate schedules. |
-| Different tenant or execution group | Each receives its own queue, named kalachakra.<tenant>.<group>. Tenant executors own execution capacity. |
+| Different tenant or execution group (MQ) | Each tenant/group receives its own queue, named kalachakra.<tenant>.<group>. Tenant executors own execution capacity. |
+| HTTP job | HTTP dispatcher claims only HTTP records, invokes a tenant-approved service, records outcome or waits for an authenticated callback. |
 
 ## 2. Scheduler downtime and misfires
 

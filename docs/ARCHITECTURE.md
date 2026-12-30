@@ -3,7 +3,7 @@
 ## 1. Purpose and scope
 
 A database-backed scheduler supporting UNIX Cron Styled five-field expressions and simple non-cron triggers.
-The platform determines **when** a job should fire; tenant executors determine
+The platform determines **when** a job should fire; tenant-side services or executors determine
 **how** to execute it. The scheduler does not host arbitrary tenant business code,
 DAGs or workflows. One job maps to exactly one schedule. A schedule can reference
 multiple immutable business-calendar revisions.
@@ -36,7 +36,7 @@ These are logical boundaries, not automatic network segregation. See
 
 Each job selects MQ (default) or HTTP. Schedule acquisition and atomic fire/execution/outbox creation remain unchanged. The HTTP dispatcher claims only HTTP outbox records containing snapshotted invocation settings, calls the approved endpoint outside the database transaction, and records a fenced outcome and attempt. Its bounded worker pool runs independently of the scheduler and MQ publisher. HTTP-only deployments need no RabbitMQ or reference executor. A 202 response can await a tenant-authenticated completion callback. See [HTTP-DISPATCH.md](HTTP-DISPATCH.md) for the full outcome and retry contract.
 
-### Logical flow (MQ path)
+### Logical flow (MQ and HTTP paths)
 
 ```mermaid
 flowchart LR
@@ -44,17 +44,22 @@ flowchart LR
   API --> DB[(Shared Oracle / PostgreSQL / H2)]
   S1[Scheduler instance A] --> DB
   S2[Scheduler instance B] --> DB
-  DB --> P[Outbox publisher instances]
+  DB -->|MQ| P[Outbox publisher instances]
   P --> Q1[Finance linux queue]
   P --> Q2[Payments batch queue]
   Q1 --> W1[Finance executor JVMs]
   Q2 --> W2[Payments executor JVMs]
+  DB -->|HTTP| H[HTTP dispatcher instances]
+  H -->|Request| M[Tenant-approved microservice]
+  M -->|Response| H
+  H -->|Fenced outcome| DB
   W1 --> X[Execution callback API]
   W2 --> X
+  M -. Optional completion callback .-> X
   X --> DB
 ```
 
-- REST application, scheduler and publisher are configurable roles of one
+- REST application, scheduler, MQ publisher and HTTP dispatcher are configurable roles of one
   executable server JAR. Each role can run on separate VMs; API-only sets all three
   runtime flags false. HTTP dispatch has its own independently deployable role.
 - All server nodes sharing one scheduler database see the same schedules and
@@ -116,7 +121,7 @@ Transaction boundaries and the complete data model are described below.
 erDiagram
   TENANTS ||--o{ EXECUTION_GROUPS : owns
   TENANTS ||--o{ JOBS : owns
-  EXECUTION_GROUPS ||--o{ JOBS : routes
+  EXECUTION_GROUPS |o--o{ JOBS : routes_MQ
   SCHEDULES ||--|| JOBS : defines
   SCHEDULES ||--o{ FIRES : generates
   SCHEDULES ||--o{ MISFIRE_AUDIT : records
@@ -127,7 +132,20 @@ erDiagram
   EXECUTIONS ||--o{ EXECUTION_ATTEMPTS : attempts
   EXECUTIONS ||--o| EVENT_OUTBOX : publishes
   EXECUTORS }o..|| EXECUTION_GROUPS : logical_queue
+  JOBS {
+    varchar dispatch_type
+    varchar http_url
+  }
+  EXECUTIONS {
+    varchar dispatch_type
+    varchar http_url
+  }
+  EVENT_OUTBOX {
+    varchar dispatch_type
+  }
 ```
+
+Execution groups route MQ jobs only; HTTP jobs have no execution group. HTTP invocation settings are snapshotted on execution creation; the outbox stores the dispatch type. The diagram shows selected dispatch fields, not the full schema.
 
 The legacy single-calendar reference is stored in schedules.calendar_id. An
 execution uses the same ID as its fire and outbox row. EXECUTORS relates by
@@ -230,9 +248,11 @@ waiting fixed-delay jobs have explicit notes; fixed-delay future runs beyond
 the currently knowable occurrence cannot be predicted. Limit and horizon
 bounds prevent expensive unbounded requests.
 
-## 7. Dispatch and execution lifecycle (MQ path)
+## 7. Dispatch and execution lifecycle
 
-HTTP uses the same durable ledger but bypasses this MQ sequence; see [HTTP dispatch](HTTP-DISPATCH.md).
+### MQ dispatch
+
+HTTP uses the same durable ledger but bypasses this MQ sequence.
 
 ```mermaid
 sequenceDiagram
@@ -277,22 +297,49 @@ Spring AMQP uses a long-lived manual-ack listener with prefetch 1 per slot. Comp
 attempt is idempotent. Lost lease or conflicting completion prevents a stale
 worker recording success. Tenant handlers must use execution IDs for idempotency.
 
+### Direct HTTP dispatch (source build)
+
+```mermaid
+sequenceDiagram
+  participant H as HttpDispatcher
+  participant D as Database
+  participant M as Tenant microservice
+  participant A as ExecutionApi
+  H->>D: claim HTTP outbox and execution with lease
+  D-->>H: execution ID, attempt and HTTP settings
+  H->>M: HTTP request with idempotency key
+  alt 2xx except 202 (completed work)
+    M-->>H: success response
+    H->>D: commit SUCCEEDED and SENT
+  else 202 with callback configured
+    M-->>H: accepted
+    H->>D: record SENT / RUNNING and callback lease
+    M->>A: authenticated terminal completion
+    A->>D: commit fenced outcome and attempt
+    A-->>M: 204
+  else Error / timeout / unconfirmed outcome
+    H->>D: record failure or durable idempotent retry
+  end
+```
+
+The callback can arrive before acceptance is recorded; a committed terminal outcome is not overwritten. The dispatcher recovers expired claims and callback waits. Automatic HTTP retries require explicit idempotency and remaining attempts. See [HTTP dispatch](HTTP-DISPATCH.md) for the detailed outcome contract.
+
 | Execution state | Meaning |
 |---|---|
 | HELD | Recovery occurrence awaiting operator decision |
-| PENDING | Eligible for tenant claim |
-| RUNNING | An executor holds a live claim; may expire |
+| PENDING | Eligible for MQ tenant claim or HTTP dispatch |
+| RUNNING | An executor or HTTP dispatcher holds a live claim, or HTTP callback is awaited |
 | SUCCEEDED / FAILED / SKIPPED | Terminal result; no further attempts |
 
 | Outbox state | Meaning |
 |---|---|
 | HELD | Not publishable |
 | READY | Available or waiting for retry time |
-| SENDING | Publisher lease acquired |
-| SENT | Confirmed broker publication recorded |
-| CANCELLED | Held occurrence dropped |
+| SENDING | MQ publisher or HTTP dispatcher lease acquired |
+| SENT | Confirmed MQ publication or HTTP response/acceptance recorded; not necessarily business success |
+| CANCELLED | Held occurrence dropped or HTTP dispatch refused/uncertain without retry |
 
-Tenant RETRY completes the current attempt, releases the claim to PENDING and
+MQ tenant RETRY completes the current attempt, releases the claim to PENDING and
 keeps the same execution ID; tenant chooses timing. The reference executor
 confirms publication to the group's durable retry queue, acknowledges the
 original delivery and frees the slot. Queue TTL and a dead-letter exchange
@@ -309,12 +356,13 @@ occurrence. The [broker guide](BROKER.md) describes topology and reliability.
 | Broker unavailable | Outbox retains work and retries publishing |
 | Publisher dies after broker confirm | Expired lease causes redelivery; same ID permits deduplication |
 | Tenant executor stops | Broker redelivers unacknowledged work; claim lease expires; attempt audit records outcome uncertainty |
+| HTTP endpoint unavailable | Bounded retry only if idempotency is enabled and attempts remain; otherwise FAILED with uncertainty where appropriate |
 | Callback lost | Retry identical token/attempt request; terminal result is fenced and idempotent |
 
-Scale scheduler nodes and publisher nodes independently against shared DB;
+Scale scheduler, publisher and HTTP dispatcher nodes independently against shared DB;
 scale tenant workers by queue and local slots. Active-active uses the database,
 not distributed computing infrastructure. For production use HA database and
-broker infrastructure with appropriate backups, TLS, authentication and tenant
+broker infrastructure (MQ deployments only) with appropriate backups, TLS, authentication and tenant
 ACLs. Active/passive is also possible by disabling the runtime roles on standby.
 No central job priority or execution-group concurrency. Per-job overlap is optional.
 
