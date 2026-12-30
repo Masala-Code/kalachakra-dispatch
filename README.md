@@ -3,13 +3,13 @@
   <img alt="Kalachakra Dispatch — Wheel of Time" src="assets/kalachakra-logo.png" width="390">
 </picture>
 
-# Kalachakra Dispatch 0.22.0
+# Kalachakra Dispatch 0.23.0
 
 [![Java CI](https://github.com/Masala-Code/kalachakra-dispatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Masala-Code/kalachakra-dispatch/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/projects/jdk/21/)
 
-**Simple scheduling. Reliable dispatch.** A UNIX Cron Styled, multi-tenant distributed scheduler with durable message-driven dispatch. On-premises or cloud-neutral deployment; no Quartz, DAGs, workflows, or multi-trigger jobs.
+**Simple scheduling. Reliable dispatch.** A UNIX Cron Styled, multi-tenant distributed scheduler with durable MQ or direct HTTP dispatch. On-premises or cloud-neutral deployment; no Quartz, DAGs, workflows, or multi-trigger jobs.
 
 **Why Kalachakra?** Kalachakra (कालचक्र) means **“wheel of time”** in Sanskrit. The name reflects the recurring rhythm of cron schedules and the separation of scheduling from execution: *You define time. Kalachakra takes care of dispatch. Tenants execute.*
 
@@ -26,7 +26,7 @@ For security vulnerability reporting, please follow the [security policy](SECURI
 [Enterprise use cases](docs/ENTERPRISE_USE_CASES.md) ·
 [Cyber hygiene](docs/CYBER_HYGIENE.md) ·
 [Roadmap](docs/ROADMAP.md) ·
-[Download v0.22.0](https://github.com/Masala-Code/kalachakra-dispatch/releases/tag/v0.22.0)
+[Download v0.23.0](https://github.com/Masala-Code/kalachakra-dispatch/releases/tag/v0.23.0)
 
 ## How Kalachakra differs
 
@@ -64,7 +64,7 @@ through an authenticated, language-independent execution API.
 
 - **UNIX Cron Styled scheduling:** five-field expressions with business calendars, time
   zones, recovery and forecasting.
-- **Event-driven scheduling (source build):** Tenant-authenticated named events trigger registered jobs through the same transactional outbox; one trigger per job, duplicate-event prevention and no extra infrastructure. See [Event triggers](docs/EVENT-TRIGGERS.md).
+- **Event-driven scheduling:** Tenant-authenticated named events trigger registered jobs through the same transactional outbox; one trigger per job, duplicate-event prevention and no extra infrastructure. See [Event triggers](docs/EVENT-TRIGGERS.md).
 - **Transactional outbox:** the scheduling decision and dispatch intent are
   committed atomically. An unavailable broker does not prevent due occurrences
   being persisted while the database is healthy. Publishing resumes after
@@ -88,7 +88,7 @@ through an authenticated, language-independent execution API.
   backed by PostgreSQL or Oracle, with RabbitMQ required only for MQ dispatch.
   Fewer infrastructure components, simpler deployments, easier upgrades and reduced
   operational overhead. Local scheduler/API development needs only the JVM and embedded H2.
-- **Job Dispatch:** Choose `MQ` (default) or `HTTP` when defining a job. The same scheduler and transactional outbox serve both paths. An independent HTTP dispatcher invokes tenant-approved microservice endpoints without RabbitMQ or a tenant executor, tracks success/failure and supports authenticated asynchronous completion. Existing MQ jobs work as before. See the [HTTP dispatch guide](docs/HTTP-DISPATCH.md) for configuration, examples and existing database upgrades. This feature is available from source on main; the published v0.22.0 binary remains unchanged.
+- **Job Dispatch:** Choose `MQ` (default) or `HTTP` when defining a job. The same scheduler and transactional outbox serve both paths. An independent HTTP dispatcher invokes tenant-approved microservice endpoints without RabbitMQ or a tenant executor, tracks success/failure and supports authenticated asynchronous completion. Existing MQ jobs work as before. See the [HTTP dispatch guide](docs/HTTP-DISPATCH.md) for configuration, examples and existing database upgrades.
 
 These are design properties, not performance or availability benchmarks.
 Production scaling and external database/HA validation remain outstanding;
@@ -170,8 +170,8 @@ API integration tests use an isolated H2 test profile independently of productio
 PostgreSQL/Oracle datasource settings. Set runtime database properties via the
 configuration environment variables below; the JDBC driver is inferred from the URL.
 
-The server executable is scheduler-app/target/scheduler-app-0.22.0.jar.
-The optional worker executable is tenant-executor/target/tenant-executor-0.22.0-exec.jar.
+The server executable is scheduler-app/target/scheduler-app-0.23.0.jar.
+The optional worker executable is tenant-executor/target/tenant-executor-0.23.0-exec.jar.
 The worker has no database module or JDBC driver dependencies.
 
 ## Technology stack
@@ -192,21 +192,19 @@ The worker has no database module or JDBC driver dependencies.
 Versions managed through the Spring Boot BOM unless explicitly pinned. See the
 module POMs for dependency definitions.
 
-## Release notes — 0.22.0
+## Release notes — 0.23.0
 
-- Application-level SLF4J/Logback logging across all six modules, with configurable
-  levels and stable correlation fields. See [Logging and operator playbook](docs/LOGGING.md).
-- Routine polling, lease renewals and successful heartbeats do not produce logs;
-  repeated loop errors are throttled, while metrics still count every error.
-- All detailed documentation is under `docs/`.
-- RabbitMQ queue arguments must match the configured topology; see the
-  [broker configuration guide](docs/BROKER.md). Mixed-version rolling upgrades
-  have not been tested.
+- **Direct HTTP dispatch:** invoke approved HTTP endpoints with durable outcomes, optional asynchronous completion and opt-in idempotent retries; MQ remains the default.
+- **Event-driven scheduling:** tenant-authenticated named events, durable receipts, duplicate suppression and atomic dispatch to matching jobs.
+- **44 REST operations:** updated Swagger/OpenAPI, API examples and operational guidance.
+- **Database upgrades:** existing original v0.22.0 installations must apply the HTTP migration followed by the event migration; HTTP-enabled installations apply only the event migration. Back up and stop all instances before migration. Fresh installations use the complete standalone schema.
+
+See the [changelog](CHANGELOG.md), [HTTP dispatch guide](docs/HTTP-DISPATCH.md), [event trigger guide](docs/EVENT-TRIGGERS.md) and [release downloads](https://github.com/Masala-Code/kalachakra-dispatch/releases/tag/v0.23.0).
 
 ## Start server locally
 
 ```sh
-java -jar scheduler-app/target/scheduler-app-0.22.0.jar
+java -jar scheduler-app/target/scheduler-app-0.23.0.jar
 ```
 
 Binds to localhost; H2 at ./data/kalachakra by default. Scheduler enabled,
@@ -245,7 +243,7 @@ kalachakra:
   executor-tokens:
     finance: "${FINANCE_EXECUTOR_TOKEN}"
 YAML
-java -jar scheduler-app/target/scheduler-app-0.22.0.jar \
+java -jar scheduler-app/target/scheduler-app-0.23.0.jar \
   --spring.config.additional-location=file:./executor-api.yml
 ```
 
@@ -261,7 +259,7 @@ export AMQP_URI="amqp://guest:guest@localhost:5672/%2F"
 export RABBIT_QUORUM=true
 export EXECUTOR_SLOTS=2
 export EXECUTOR_RETRY_DELAY_SECONDS=5
-java -jar tenant-executor/target/tenant-executor-0.22.0-exec.jar
+java -jar tenant-executor/target/tenant-executor-0.23.0-exec.jar
 ```
 
 The local guest broker is for development only. Set classic queues with
@@ -412,7 +410,7 @@ Hikari pool size is `DB_POOL_SIZE` (default 16).
 - Five-field UNIX cron with day-of-month/day-of-week OR semantics when both are
   restricted, ranges, lists, steps and names. No Quartz extensions.
 - Time zones and DST: skip gaps; earlier offset on repeated local time.
-- Trigger types CRON, ONCE, FIXED_RATE, FIXED_DELAY and EVENT (one per job; EVENT in source builds).
+- Trigger types CRON, ONCE, FIXED_RATE, FIXED_DELAY and EVENT (one per job).
 - Pause/resume and manual triggering. Ad-hoc triggers do not move recurring
   schedule and bypass calendar rules; execution windows still apply on claim.
 - SKIP, FIRE_ONCE, bounded CATCH_UP, HOLD with recovery audit and release/drop.
@@ -427,7 +425,7 @@ Hikari pool size is `DB_POOL_SIZE` (default 16).
 
 ## Performance and resilience validation
 
-In a maintainer-reported local MacBook Air M1 test using PostgreSQL and RabbitMQ,
+In a maintainer-reported v0.22.0 local MacBook Air M1 test using PostgreSQL and RabbitMQ,
 Kalachakra recorded 10,000 simultaneous scheduled occurrences in 26.72 seconds
 (374.3 fires/second with batch size 500), with zero duplicate scheduled fires and
 all 10,000 outbox events published. Separate tests validated 100-group routing,

@@ -1,6 +1,6 @@
-# Verification — Kalachakra Dispatch 0.22.0
+# Verification — Kalachakra Dispatch
 
-## Executed 2026-12-29
+## v0.22.0 — executed 2026-12-29
 
 - Full Maven reactor `clean verify` passed using full Java 21 JDK,
   Spring Boot 4.2.1, Spring AMQP 4.2.1, Spring JDBC 7.1.1,
@@ -41,11 +41,11 @@ recovery and two active scheduler JVMs sharing PostgreSQL. See the
 the measurements, acceptance criteria and reproducible scripts. This is not a
 full native database integration matrix.
 
-## HTTP dispatch source validation — 2026-12-30
+## v0.23.0 — HTTP dispatch source validation — 2026-12-30
 
 [GitHub Actions validation run](https://github.com/Masala-Code/kalachakra-dispatch/actions/runs/52772191690): all seven Maven modules built; 75 tests passed, one external-database test skipped. Nine HTTP runtime tests passed; API tests cover default fields, dispatch lookup and authenticated completion. Packaged HTTP-only, API/Swagger (41 operations), actual RabbitMQ and two-JVM active-active smoke tests passed. Fresh and upgrade DDL also exercised locally with H2 dialect modes; native PostgreSQL/Oracle upgrades remain unverified. This does not constitute an HTTP throughput benchmark or native database certification.
 
-## Event trigger source validation — 2026-12-30
+## v0.23.0 — Event trigger source validation — 2026-12-30
 
 [GitHub Actions run](https://github.com/Masala-Code/kalachakra-dispatch/actions/runs/52788607318): all seven modules built; 81 JUnit tests passed, one native external-database test skipped. Six new tests cover fan-out to both dispatch modes, duplicate/concurrent receipt submission, tenant isolation, pause/calendar filtering, rollback and retry, manual triggering, forecast, trigger replacement, API auth/history and incremental migrations on H2 including dialect modes. Existing RabbitMQ and active-active smoke tests passed. Packaged HTTP-only smoke verified authenticated event invocation while the scheduler loop and MQ were disabled, with duplicate suppression. Swagger generated and checked all 44 API operations. Native PostgreSQL/Oracle migration execution and event throughput under load remain unverified.
 

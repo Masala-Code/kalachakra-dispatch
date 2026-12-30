@@ -1,6 +1,6 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
-  <parent><groupId>io.kalachakra.dispatch</groupId><artifactId>kalachakra-dispatch</artifactId><version>0.22.0</version></parent>
+  <parent><groupId>io.kalachakra.dispatch</groupId><artifactId>kalachakra-dispatch</artifactId><version>0.23.0</version></parent>
   <artifactId>dispatch-http</artifactId>
   <dependencies>
     <dependency><groupId>io.kalachakra.dispatch</groupId><artifactId>scheduler-core</artifactId><version>${project.version}</version></dependency>

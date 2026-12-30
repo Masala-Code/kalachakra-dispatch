@@ -1,6 +1,6 @@
-# REST API reference — Kalachakra Dispatch v0.22.0
+# REST API reference — Kalachakra Dispatch v0.23.0
 
-44 application REST operations (source build). Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
+44 application REST operations. Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
 
 ## Preparation
 
@@ -392,7 +392,7 @@ Returns validity ends on or before cutoff, including expired calendars; withinDa
 curl -i "$BASE/api/tenants/finance/calendars/expiry?withinDays=30"
 ```
 
-## Event triggers (source build)
+## Event triggers
 
 Event routes use the separate tenant-scoped bearer secret configured under kalachakra.event-tokens, not the executor secret. See [Event triggers](EVENT-TRIGGERS.md).
 

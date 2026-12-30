@@ -3,7 +3,7 @@
   "info": {
     "title": "Kalachakra Dispatch API",
     "description": "UNIX cron scheduling, business calendars, forecasting and tenant execution callbacks. Management routes require deployment-level access control. Executor callbacks require a tenant bearer secret.",
-    "version": "0.22.0"
+    "version": "0.23.0"
   },
   "servers": [
     {

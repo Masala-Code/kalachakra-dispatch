@@ -2,7 +2,7 @@
 """Local two-JVM failover smoke test using a separate H2 TCP DB; no broker."""
 import json, os, pathlib, socket, subprocess, tempfile, time, urllib.request, sys
 root=pathlib.Path(__file__).resolve().parents[1]
-app=root/"scheduler-app/target/scheduler-app-0.22.0.jar"
+app=root/"scheduler-app/target/scheduler-app-0.23.0.jar"
 h2=os.getenv("H2_JAR")
 if not h2:
     candidates=sorted(pathlib.Path.home().glob(".m2/repository/com/h2database/h2/*/h2-*.jar"))

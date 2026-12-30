@@ -1,6 +1,6 @@
 # HTTP dispatch (MQ or HTTP per job)
 
-This capability is available in source builds from main; the published v0.22.0 binary does not include it.
+Direct HTTP dispatch is available starting with v0.23.0.
 A job still has one trigger. The core scheduler creates its fire, execution
 and outbox intent in one transaction; it never calls a remote service.
 
@@ -21,7 +21,7 @@ export HTTP_DISPATCH_ENABLED=true
 export HTTP_ALLOWED_ORIGINS=finance=http://127.0.0.1:9000
 export HTTP_DISPATCH_WORKERS=4
 export HTTP_DISPATCH_POLL_MS=1000
-java -jar scheduler-app/target/scheduler-app-0.22.0.jar
+java -jar scheduler-app/target/scheduler-app-0.23.0.jar
 ```
 
 | Setting | Default | Purpose |
@@ -153,7 +153,7 @@ a clone first; Oracle/H2 DDL can commit implicitly.
 - [Oracle upgrade](../scheduler-persistence/src/main/resources/db/upgrade-http/oracle.sql)
 - [H2 upgrade](../scheduler-persistence/src/main/resources/db/upgrade-http/h2.sql)
 
-Existing jobs/executions/outbox records default to MQ. For the current main source build, also apply the subsequent [event upgrade](EVENT-TRIGGERS.md#data-model-and-upgrade) if it has not already been applied. Mixed-version rolling
+Existing jobs/executions/outbox records default to MQ. For v0.23.0, also apply the subsequent [event upgrade](EVENT-TRIGGERS.md#data-model-and-upgrade) if it has not already been applied. Mixed-version rolling
 upgrades are not supported. These native upgrade scripts need validation in the
 target database before production use. No additional tables are required.
 

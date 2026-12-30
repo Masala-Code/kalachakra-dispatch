@@ -34,7 +34,8 @@ jobs:
           mkdir -p release-assets
           cp "scheduler-app/target/scheduler-app-$version.jar" release-assets/
           cp "tenant-executor/target/tenant-executor-$version-exec.jar" release-assets/
-          (cd release-assets && sha256sum *.jar > SHA256SUMS.txt)
+          tar -czf "release-assets/kalachakra-db-$version.tar.gz" -C scheduler-persistence/src/main/resources db -C "$GITHUB_WORKSPACE" docs/HTTP-DISPATCH.md docs/EVENT-TRIGGERS.md
+          (cd release-assets && sha256sum *.jar *.tar.gz > SHA256SUMS.txt)
           python3 - "$version" <<'PY'
           from pathlib import Path
           import sys
@@ -44,7 +45,7 @@ jobs:
           start = source.index(marker)
           end = source.find("\n## ", start + len(marker))
           section = source[start:] if end < 0 else source[start:end]
-          notes = section.rstrip() + "\n\n## Getting started\n\nJava 21 is required. See the README and docs for configuration, APIs, security, and verification. The scheduler application and optional tenant executor are attached as executable JARs. SHA256SUMS.txt verifies their integrity.\n\nThis is a pre-1.0 release. Native PostgreSQL and Oracle, multi-node RabbitMQ failover, production capacity and production security remain to be validated. Dispatch is at-least-once; tenant handlers must be idempotent.\n"
+          notes = section.rstrip() + "\n\n## Getting started\n\nJava 21 is required. See the README and docs for configuration, APIs, security, and verification. The scheduler application and optional tenant executor are attached as executable JARs. The database scripts and upgrade guides are attached as a separate archive. SHA256SUMS.txt verifies all attached packages.\n\nThis is a pre-1.0 release. Native PostgreSQL and Oracle, multi-node RabbitMQ failover, production capacity and production security remain to be validated. Dispatch is at-least-once; tenant handlers must be idempotent.\n"
           Path("release-notes.md").write_text(notes)
           PY
           echo "version=$version" >> "$GITHUB_OUTPUT"

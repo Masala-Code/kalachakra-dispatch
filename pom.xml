@@ -1,6 +1,6 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>io.kalachakra.dispatch</groupId><artifactId>kalachakra-dispatch</artifactId><version>0.22.0</version><packaging>pom</packaging>
+  <groupId>io.kalachakra.dispatch</groupId><artifactId>kalachakra-dispatch</artifactId><version>0.23.0</version><packaging>pom</packaging>
   <name>Kalachakra Dispatch</name>
   <description>UNIX cron scheduling and durable tenant-owned dispatch</description>
   <url>https://github.com/Masala-Code/kalachakra-dispatch</url>

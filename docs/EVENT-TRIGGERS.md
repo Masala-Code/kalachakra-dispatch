@@ -1,6 +1,6 @@
 # Event-driven scheduling
 
-Event triggers are available in source builds from main; the published v0.22.0 binary does not include them. An EVENT job has exactly one named trigger and no clock-based occurrence. A tenant notification can match multiple jobs, regardless of their MQ/HTTP dispatch type. The event API works even when the scheduling loop is disabled.
+Event triggers are available starting with v0.23.0. An EVENT job has exactly one named trigger and no clock-based occurrence. A tenant notification can match multiple jobs, regardless of their MQ/HTTP dispatch type. The event API works even when the scheduling loop is disabled.
 
 ## Configuration
 

@@ -1,6 +1,6 @@
 # Kalachakra Dispatch — Operational behaviour
 
-**Applies to v0.22.0.** This is an operator's scenario guide, describing the
+**Applies to v0.23.0.** This is an operator's scenario guide, describing the
 current scheduling policies, configuration and runtime behaviour rather than
 proposed capabilities. For the complete REST contract see
 [API-REFERENCE.md](API-REFERENCE.md), and for internal design see

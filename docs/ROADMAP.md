@@ -13,8 +13,6 @@ change based on design assessments, practical requirements and feedback.
 | Capability | Priority | Status | Focus |
 |---|---|---|---|
 | Deadline Alerts Implementation and Tracking | P1 | Under Design | Tenant/job-owner-defined completion deadlines; detect and alert on overdue executions, including those not started or still running, and retain deadline history. |
-| Multi-transport dispatch (MQ or HTTP) | P1 | Implementation in Progress | Direct HTTP invocation and durable outcome tracking implemented and validated on main; release pending. |
-| Event-driven scheduling | P1 | Implementation in Progress | Tenant-authenticated named notifications, durable receipts, duplicate prevention and MQ/HTTP dispatch; source implementation, release pending. |
 | Job dependency management | P1 | Accepted | Outcome-based job dependencies, occurrence matching, circular dependency detection and durable dependency waiting; no workflow orchestration. |
 | Web-based management console | P2 | Accepted | Tenant and job management, calendars, schedules, execution history, forecasts and operational visibility. |
 | Extended performance and resilience testing | P3 | Planned | Deployment-driven capacity, sustained load and failure-recovery validation beyond the existing local benchmark. |
@@ -43,10 +41,12 @@ return to an earlier stage if its design or scope needs reassessment.
 
 ## Delivered capabilities
 
-The following capabilities are available in the current release (v0.22.0).
+The following capabilities are available in the current release (v0.23.0).
 
 | Capability | Status | Highlights |
 |---|---|---|
+| Multi-transport dispatch (MQ or HTTP) | Delivered | v0.23.0: direct HTTP invocation and durable outcome tracking; MQ remains the default. |
+| Event-driven scheduling | Delivered | v0.23.0: tenant-authenticated named notifications, durable receipts, duplicate prevention and MQ/HTTP dispatch. |
 | UNIX Cron Styled scheduling | Delivered | Five-field cron validation, next execution calculation, time zones and daylight saving handling. |
 | Additional trigger types and job controls | Delivered | Cron, one-time, fixed-rate and fixed-delay triggers; one trigger per job, job-level pause/resume and ad-hoc triggering. |
 | Database-backed scheduling | Delivered | Spring JDBC persistence, PostgreSQL and Oracle schema scripts, H2 for local development/testing. |

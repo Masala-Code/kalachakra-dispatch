@@ -1,8 +1,8 @@
-# Kalachakra Dispatch — architecture and key module design (v0.22.0)
+# Kalachakra Dispatch — architecture and key module design (v0.23.0)
 
 ## 1. Purpose and scope
 
-A database-backed scheduler supporting UNIX Cron Styled five-field expressions and simple non-cron triggers, including named EVENT notifications in source builds.
+A database-backed scheduler supporting UNIX Cron Styled five-field expressions and simple non-cron triggers, including named EVENT notifications.
 The platform determines **when** a job should fire; tenant-side services or executors determine
 **how** to execute it. The scheduler does not host arbitrary tenant business code,
 DAGs or workflows. One job maps to exactly one schedule. A schedule can reference
@@ -32,7 +32,7 @@ database access. Solid paths depict configuration, acquisition and dispatch.
 These are logical boundaries, not automatic network segregation. See
 [Cyber hygiene](CYBER_HYGIENE.md) for required deployment controls.
 
-### Direct HTTP dispatch (source build)
+### Direct HTTP dispatch
 
 Each job selects MQ (default) or HTTP. Schedule acquisition and atomic fire/execution/outbox creation remain unchanged. The HTTP dispatcher claims only HTTP outbox records containing snapshotted invocation settings, calls the approved endpoint outside the database transaction, and records a fenced outcome and attempt. Its bounded worker pool runs independently of the scheduler and MQ publisher. HTTP-only deployments need no RabbitMQ or reference executor. A 202 response can await a tenant-authenticated completion callback. See [HTTP-DISPATCH.md](HTTP-DISPATCH.md) for the full outcome and retry contract.
 
@@ -242,7 +242,7 @@ duplicate occurrences for one version, not exactly-once tenant side effects.
   again at executor claim. Optional overlap is job-local lease admission.
   A lease does not itself terminate an old process.
 
-### Event-driven scheduling (source build)
+### Event-driven scheduling
 
 The authenticated Event API invokes the existing PlatformStore transaction directly. The receipt is unique by tenant and producer ID; it queries indexed named event schedules, evaluates pause/calendar eligibility and reuses the Scheduler CAS and fire hook. One transaction commits all matching fires and receipt counts or rolls back. The clock-based scheduler never polls event-only jobs (NEVER sentinel). No dedicated engine or additional runtime. See [event triggers](EVENT-TRIGGERS.md) for the complete API and failure contract.
 
@@ -317,7 +317,7 @@ Spring AMQP uses a long-lived manual-ack listener with prefetch 1 per slot. Comp
 attempt is idempotent. Lost lease or conflicting completion prevents a stale
 worker recording success. Tenant handlers must use execution IDs for idempotency.
 
-### Direct HTTP dispatch (source build)
+### Direct HTTP dispatch
 
 ```mermaid
 sequenceDiagram

@@ -1,7 +1,7 @@
 # Five-minute quick start
 
 Try the scheduler and its REST API without Maven, RabbitMQ or an external database.
-This local development demo uses the released v0.22.0 executable, Java 21, curl,
+This local development demo uses the released v0.23.0 executable, Java 21, curl,
 and the automatically initialized H2 database. Allow time for downloading the JAR.
 
 ## 1. Download and start
@@ -11,9 +11,9 @@ In a new directory (so there is no previously created demo data):
 ```sh
 mkdir -p kalachakra-demo
 cd kalachakra-demo
-curl -fL -o scheduler-app-0.22.0.jar \
-  https://github.com/Masala-Code/kalachakra-dispatch/releases/download/v0.22.0/scheduler-app-0.22.0.jar
-java -jar scheduler-app-0.22.0.jar
+curl -fL -o scheduler-app-0.23.0.jar \
+  https://github.com/Masala-Code/kalachakra-dispatch/releases/download/v0.23.0/scheduler-app-0.23.0.jar
+java -jar scheduler-app-0.23.0.jar
 ```
 
 Keep the server running. It binds to 127.0.0.1:8080 by default; the scheduler

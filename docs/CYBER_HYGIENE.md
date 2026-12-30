@@ -15,8 +15,8 @@ by default.
 | Tenant/group routing | Supports segregation when appropriate broker ACLs and network restrictions are deployed. |
 | Tenant bearer authentication and fenced claims | Scoped execution callbacks, claim ownership and recorded attempts. |
 | No tenant executor database credentials | Access the execution ledger via the API instead of granting direct database access. |
-| Event ingestion (source build) | Tenant-specific producer bearer tokens, unique event IDs and auditable receipt-to-fire linkage. |
-| Direct HTTP dispatch (source build) | Tenant origin allowlists, scoped authentication references, no redirects and optional authenticated completion callbacks. Operators must restrict outbound network access. |
+| Event ingestion | Tenant-specific producer bearer tokens, unique event IDs and auditable receipt-to-fire linkage. |
+| Direct HTTP dispatch | Tenant origin allowlists, scoped authentication references, no redirects and optional authenticated completion callbacks. Operators must restrict outbound network access. |
 | Transactional outbox and execution history | Traceable dispatch intent, durable recovery and recorded execution outcomes. |
 | Local command allowlists in the optional reference executor | Only locally registered commands are invoked; custom executors must enforce their own controls. |
 

@@ -28,7 +28,7 @@ public class OpenApiConfiguration {
 
     @Bean OpenAPI schedulerOpenApi(){
         return new OpenAPI()
-            .info(new Info().title("Kalachakra Dispatch API").version("0.22.0")
+            .info(new Info().title("Kalachakra Dispatch API").version("0.23.0")
                 .description("UNIX cron scheduling, business calendars, forecasting and tenant execution callbacks. Management routes require deployment-level access control. Executor callbacks require a tenant bearer secret."))
             .components(new Components().addSecuritySchemes(SECURITY,new SecurityScheme()
                 .type(SecurityScheme.Type.HTTP).scheme("bearer")

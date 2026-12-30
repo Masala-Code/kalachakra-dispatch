@@ -7,8 +7,8 @@ Creates random tenant queues; remove the disposable vhost after the test.
 import json, os, pathlib, secrets, socket, subprocess, tempfile, time, urllib.request, uuid
 
 root = pathlib.Path(__file__).resolve().parents[1]
-app = root / "scheduler-app/target/scheduler-app-0.22.0.jar"
-executor = root / "tenant-executor/target/tenant-executor-0.22.0-exec.jar"
+app = root / "scheduler-app/target/scheduler-app-0.23.0.jar"
+executor = root / "tenant-executor/target/tenant-executor-0.23.0-exec.jar"
 uri = os.environ["NATIVECRON_TEST_AMQP_URI"]
 tenant = "smoke-" + uuid.uuid4().hex[:10]
 token = secrets.token_hex(32)

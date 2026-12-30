@@ -1,4 +1,4 @@
-# Business calendar management (0.22.0)
+# Business calendar management (0.23.0)
 
 A calendar revision is immutable, tenant-scoped, and stored in the shared database.
 Jobs reference a specific revision, so uploading a new revision never silently changes

@@ -78,7 +78,7 @@ export AMQP_URI=amqp://guest:guest@localhost:5672/%2F
 export EXECUTOR_SLOTS=2
 export EXECUTOR_RETRY_DELAY_SECONDS=5
 export RABBIT_QUORUM=true
-java -jar tenant-executor/target/tenant-executor-0.22.0-exec.jar
+java -jar tenant-executor/target/tenant-executor-0.23.0-exec.jar
 ```
 
 Use HTTPS for a non-local execution API. Use AMQPS and broker tenant ACLs
