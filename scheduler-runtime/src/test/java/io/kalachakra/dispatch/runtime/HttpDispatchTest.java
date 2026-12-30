@@ -113,4 +113,26 @@ class HttpDispatchTest {
         assertThrows(IllegalArgumentException.class,()->fire("unsafe",false,2,0));
         assertThrows(IllegalArgumentException.class,()->new HttpDispatch("http://user:secret@localhost/x","GET",3,null,false,0));
     }
+    @Test void actualTimeoutDoesNotReplayUnsafeJob()throws Exception{
+        server.createContext("/slow",exchange->{
+            try{
+                calls.incrementAndGet();Thread.sleep(1500);exchange.sendResponseHeaders(200,-1);
+            }catch(InterruptedException ex){Thread.currentThread().interrupt();}
+            finally{exchange.close();}
+        });
+        var spec=new HttpDispatch(origin+"/slow","POST",1,null,false,0);
+        var schedule=db.createJob(new PlatformStore.Job("finance","slow",null,null,"{}",1,DispatchType.HTTP,spec),
+            "0 0 1 1 *",ZoneOffset.UTC,Schedule.MisfirePolicy.FIRE_ONCE,1);
+        String id=db.scheduler.trigger(schedule.id()).id();
+        dispatcher().tick(10);
+        assertEquals("FAILED",status(id));assertEquals("CANCELLED",outbox(id));
+        assertTrue(db.execution(id).orElseThrow().result().contains("outcome unknown"));
+        dispatcher().tick(10);assertEquals(1,calls.get());
+    }
+    @Test void retryKeepsExecutionIdAndEventuallySucceeds()throws Exception{
+        String id=fire("eventual",true,2,0);response.set(503);dispatcher().tick(10);
+        assertEquals(id,observedId.get());sql("UPDATE event_outbox SET available_at=0");
+        response.set(204);dispatcher().tick(10);assertEquals("SUCCEEDED",status(id));
+        assertEquals(id,observedId.get());assertEquals("SENT",outbox(id));assertEquals(2,calls.get());
+    }
 }

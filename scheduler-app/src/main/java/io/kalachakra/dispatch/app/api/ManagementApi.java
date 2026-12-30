@@ -31,7 +31,14 @@ public class ManagementApi {
     public ManagementApi(PlatformStore db){this.db=db;}
     record TenantRequest(String id){}
     record GroupRequest(String id){}
-    record JobRequest(String id,String groupId,String handler,String payload,int maxAttempts,String cron,String zone,Schedule.MisfirePolicy policy,int catchUpLimit,Boolean startPaused,DispatchType dispatchType,HttpDispatch http){}
+    record JobRequest(String id,String groupId,String handler,String payload,int maxAttempts,String cron,String zone,Schedule.MisfirePolicy policy,int catchUpLimit,Boolean startPaused,DispatchType dispatchType,HttpDispatchRequest http){}
+    record HttpDispatchRequest(String url,String method,Integer timeoutSeconds,String authenticationRef,
+                               Boolean idempotent,Integer callbackTimeoutSeconds){
+        HttpDispatch domain(){
+            return new HttpDispatch(url,method,timeoutSeconds==null?30:timeoutSeconds,authenticationRef,
+                Boolean.TRUE.equals(idempotent),callbackTimeoutSeconds==null?0:callbackTimeoutSeconds);
+        }
+    }
     record ScheduleRequest(String cron,String zone,Schedule.MisfirePolicy policy,int catchUpLimit){}
     record CalendarRequest(String id,Set<DayOfWeek> workingDays,Set<LocalDate> holidays,Set<LocalDate> workingOverrides,int fiscalYearStartMonth){}
     record CalendarAssignment(String id,BusinessCalendar.Rule rule){}
@@ -114,7 +121,7 @@ public class ManagementApi {
     public List<PlatformStore.Group> groups(@PathVariable("tenant") String tenant){return db.groups(tenant);}
     @PostMapping("/{tenant}/jobs") @ResponseStatus(HttpStatus.CREATED)
     public Schedule job(@PathVariable("tenant") String tenant,@RequestBody JobRequest req){
-        return db.createJob(new PlatformStore.Job(tenant,req.id(),req.groupId(),req.handler(),req.payload(),req.maxAttempts(),req.dispatchType(),req.http()),
+        return db.createJob(new PlatformStore.Job(tenant,req.id(),req.groupId(),req.handler(),req.payload(),req.maxAttempts(),req.dispatchType(),req.http()==null?null:req.http().domain()),
             req.cron(),ZoneId.of(req.zone()),req.policy(),req.catchUpLimit(),Boolean.TRUE.equals(req.startPaused()));
     }
     @GetMapping("/{tenant}/jobs")
