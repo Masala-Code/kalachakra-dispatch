@@ -108,6 +108,20 @@ PlatformStore delegates schedule persistence to JdbcStore and registers the
 fire hook in the same Spring-managed JDBC transaction; no runtime/persistence
 dependency cycle.
 
+### Java package layout
+
+All packages use `io.kalachakra.dispatch`.
+
+| Module | Packages |
+|---|---|
+| scheduler-core | domain, domain.calendar, cron, engine, repository |
+| scheduler-persistence | persistence, persistence.jdbc |
+| scheduler-runtime | runtime.scheduling, runtime.publishing |
+| scheduler-app | app.api, app.calendar, app.config, app.lifecycle, app.metrics |
+| dispatch-transport | transport |
+| dispatch-http | http |
+| tenant-executor | executor |
+
 ### Persistence implementation
 
 - `JdbcStore` manages schedules, calendars and versioned acquisition; `PlatformStore` manages job routing, execution history and the outbox.
@@ -168,6 +182,23 @@ queue name, not FK. The platform creates the job/schedule pair and fire/executio
 outbox trio transactionally; the schema itself also supports standalone core
 schedule tests without job metadata. See the [schema scripts](../scheduler-persistence/src/main/resources/db)
 for the exact 14-table physical definitions.
+
+| Table | Purpose |
+|---|---|
+| TENANTS | Tenant registration |
+| EXECUTION_GROUPS | Tenant/group queue routing only |
+| JOBS | Handler, payload, configured attempt ceiling |
+| SCHEDULES | Cron, trigger settings, next fire, locking version |
+| FIRES | Scheduling occurrence ledger |
+| BUSINESS_CALENDARS | Immutable calendar revisions |
+| CALENDAR_DATES | Holiday / working overrides |
+| SCHEDULE_CALENDAR_MEMBERS | Versioned calendar set membership |
+| EXECUTIONS | Current execution state and fenced claim |
+| EXECUTION_ATTEMPTS | Individual run attempt history |
+| EVENT_OUTBOX | Reliable at-least-once publishing |
+| EVENT_RECEIPTS | Tenant event history, deduplication and fan-out counts |
+| EXECUTORS | Optional worker heartbeat registry |
+| MISFIRE_AUDIT | Missed occurrence / release or drop history |
 
 | Transaction | Changes |
 |---|---|

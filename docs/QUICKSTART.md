@@ -69,7 +69,7 @@ schedule is not advanced by the manual trigger.
 - Use Swagger to inspect jobs, calendars, forecast, pause/resume and history.
 - To execute the job, configure RabbitMQ and tenant authentication, enable the
   publisher, and start the optional reference executor using the
-  [README's broker setup](../README.md#enable-rabbitmq-dispatch-and-start-an-executor)
+  [deployment guide's broker setup](DEPLOYMENT.md#enable-rabbitmq-dispatch-and-start-an-executor)
   and [execution API](EXECUTION-API.md).
 - See [operational behavior](OPERATIONAL-BEHAVIOUR.md) for recovery scenarios.
 

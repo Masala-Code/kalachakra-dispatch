@@ -2,6 +2,53 @@
 
 44 application REST operations. Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
 
+## Interactive API documentation (Swagger UI)
+
+Springdoc OpenAPI is integrated only in `scheduler-app`. It generates the OpenAPI
+spec from the actual Spring REST controllers and enriches it with operation
+descriptions, request examples, file upload/download schemas and executor bearer
+authentication. No Springdoc dependency is added to the scheduling core or tenant executor.
+
+### Access the documentation
+
+1. Start the server using the [quick start](QUICKSTART.md) or [deployment guide](DEPLOYMENT.md). No RabbitMQ is needed for
+   API exploration; the publisher defaults to disabled.
+2. In a browser open **http://localhost:8080/swagger-ui.html** (redirects to Swagger UI).
+   The direct page is http://localhost:8080/swagger-ui/index.html.
+3. Expand **Tenant and job management** → **Create tenant** → **Try it out**.
+   Use the example JSON with ID finance and press **Execute**. Expect HTTP 201.
+4. Create execution group linux, create job report, then list/get the job (use fresh IDs if you already ran the quick start).
+   Try **Trigger manually** and inspect execution history. HTTP 202 means a fire
+   was accepted; if publishing is disabled it remains pending in the database.
+5. Under **Business calendars**, download the Excel template or create calendar
+   versions through JSON. Under **Scheduling policies and forecast**, set policies
+   and query forecast (adjust UTC dates to a future interval).
+6. For **Executor callbacks**, configure a tenant secret on the server (see
+   [Execution API](EXECUTION-API.md)). Click **Authorize**, choose tenantBearer,
+   enter the secret itself (without the Bearer prefix), then authorize. Use a real
+   execution ID and claim token. Do not manually claim work in a live environment.
+   Management APIs are not authenticated by this button.
+
+### API URLs
+
+| Purpose | URL |
+|---|---|
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| OpenAPI JSON | http://localhost:8080/v3/api-docs |
+| OpenAPI YAML | http://localhost:8080/v3/api-docs.yaml |
+
+Use the actual host/port when overriding SERVER_PORT or deploying through a gateway.
+The OpenAPI JSON/YAML can also be imported into Postman or other OpenAPI tooling.
+A verified portable copy is included at [openapi.json](openapi.json).
+For multipart CSV imports, use the documented curl example with the JSON definition
+part explicitly typed as application/json if the client does not set the part media type.
+
+Swagger UI and spec are enabled by default for local development. Set
+`SWAGGER_UI_ENABLED=false` and `OPENAPI_ENABLED=false` in production unless you
+intentionally expose both behind authenticated access. Do not publish management
+endpoints or real tenant tokens. Swagger documentation is not an authentication layer.
+
+
 ## Preparation
 
 ```bash
