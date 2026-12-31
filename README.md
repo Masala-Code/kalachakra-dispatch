@@ -186,7 +186,7 @@ The worker has no database module or JDBC driver dependencies.
 | Databases | H2 (local), PostgreSQL and Oracle |
 | Observability | SLF4J 2.0.20, Logback 1.6.8, Micrometer, Actuator, Prometheus |
 | API documentation | Springdoc OpenAPI 3.3.1 and Swagger UI |
-| Calendar files | Apache POI 5.4.1, Commons CSV 1.14.1 |
+| Calendar files | Apache POI 6.0.1, Commons CSV 1.14.1 |
 | Tests | JUnit Jupiter 6.1.3, Spring Boot test, real RabbitMQ opt-in tests, executable smoke scripts |
 
 Versions managed through the Spring Boot BOM unless explicitly pinned. See the
