@@ -12,7 +12,6 @@ change based on design assessments, practical requirements and feedback.
 
 | Capability | Priority | Status | Focus |
 |---|---|---|---|
-| Deadline Alerts Implementation and Tracking | P1 | Implementation in Progress | Implemented on main; completion deadlines, durable audit, email and webhook notifications. Release pending. |
 | Job dependency management | P1 | Accepted | Outcome-based job dependencies, occurrence matching, circular dependency detection and durable dependency waiting; no workflow orchestration. |
 | Web-based management console | P2 | Accepted | Tenant and job management, calendars, schedules, execution history, forecasts and operational visibility. |
 | Extended performance and resilience testing | P3 | Planned | Deployment-driven capacity, sustained load and failure-recovery validation beyond the existing local benchmark. |
@@ -32,7 +31,7 @@ are not committed for implementation.
 | Under Design | Requirements, architecture and operational behaviour are being worked out. |
 | Planned | Design and scope agreed; implementation is queued. |
 | Implementation in Progress | Development, testing and documentation are underway. |
-| Delivered | Implemented, validated within the documented test scope and available in a release. |
+| Delivered | Implemented, validated within the documented test scope and merged into main; release availability is noted separately. |
 | Reverted | A previously implemented or delivered change has been withdrawn; the reason and impact should be recorded. |
 
 A capability may be deferred or rejected at any pre-delivery stage; reverted is
@@ -41,10 +40,11 @@ return to an earlier stage if its design or scope needs reassessment.
 
 ## Delivered capabilities
 
-The following capabilities are available in the current release (v0.23.0).
+The following capabilities have been delivered. Items marked release pending are available on main but not yet in the published release (v0.23.0).
 
 | Capability | Status | Highlights |
 |---|---|---|
+| Deadline Alerts Implementation and Tracking | Delivered | Per-job completion deadlines, active-active monitoring, durable breach audit and email/webhook notifications. [Validated](../verification/RESULTS.md); release pending. |
 | Multi-transport dispatch (MQ or HTTP) | Delivered | v0.23.0: direct HTTP invocation and durable outcome tracking; MQ remains the default. |
 | Event-driven scheduling | Delivered | v0.23.0: tenant-authenticated named notifications, durable receipts, duplicate prevention and MQ/HTTP dispatch. |
 | UNIX Cron Styled scheduling | Delivered | Five-field cron validation, next execution calculation, time zones and daylight saving handling. |
