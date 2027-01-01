@@ -51,3 +51,5 @@ jobs:
         run: python3 scripts/ha-smoke.py
       - name: HTTP-only dispatch smoke test
         run: python3 scripts/http-smoke.py
+      - name: Deadline webhook smoke test
+        run: python3 scripts/deadline-smoke.py

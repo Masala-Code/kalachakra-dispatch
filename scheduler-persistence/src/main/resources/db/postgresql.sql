@@ -63,6 +63,11 @@ CREATE TABLE jobs (
   http_auth_ref VARCHAR(63),
   http_idempotent INTEGER,
   http_callback_seconds INTEGER,
+  deadline_reference VARCHAR(24),
+  deadline_interval_seconds INTEGER,
+  alert_type VARCHAR(8),
+  alert_destination VARCHAR(2000),
+  alert_auth_ref VARCHAR(63),
   handler VARCHAR(80) NOT NULL,
   payload VARCHAR(2000) NOT NULL,
   max_attempts INTEGER NOT NULL,
@@ -82,6 +87,14 @@ CREATE TABLE executions (
   http_auth_ref VARCHAR(63),
   http_idempotent INTEGER,
   http_callback_seconds INTEGER,
+  deadline_reference VARCHAR(24),
+  deadline_interval_seconds INTEGER,
+  alert_type VARCHAR(8),
+  alert_destination VARCHAR(2000),
+  alert_auth_ref VARCHAR(63),
+  deadline_at BIGINT,
+  deadline_status VARCHAR(20) DEFAULT 'DISABLED' NOT NULL,
+  completed_at BIGINT,
   handler VARCHAR(80) NOT NULL,
   payload VARCHAR(2000) NOT NULL,
   max_attempts INTEGER NOT NULL,
@@ -171,3 +184,26 @@ CREATE TABLE execution_attempts (
   PRIMARY KEY(execution_id,attempt_no),
   FOREIGN KEY(execution_id) REFERENCES executions(id)
 );
+
+CREATE INDEX exec_deadline_due ON executions(deadline_status,deadline_at);
+CREATE TABLE deadline_alerts (
+  id VARCHAR(64) PRIMARY KEY,
+  tenant_id VARCHAR(63) NOT NULL,
+  job_id VARCHAR(63) NOT NULL,
+  deadline_at BIGINT NOT NULL,
+  detected_at BIGINT NOT NULL,
+  execution_status VARCHAR(20) NOT NULL,
+  alert_type VARCHAR(8) NOT NULL,
+  alert_destination VARCHAR(2000) NOT NULL,
+  alert_auth_ref VARCHAR(63),
+  delivery_status VARCHAR(16) NOT NULL,
+  attempts INTEGER NOT NULL,
+  available_at BIGINT NOT NULL,
+  lease_until BIGINT NOT NULL,
+  claim_token VARCHAR(64),
+  last_error VARCHAR(80),
+  delivered_at BIGINT,
+  FOREIGN KEY(id) REFERENCES executions(id)
+);
+CREATE INDEX deadline_alert_due ON deadline_alerts(delivery_status,available_at,lease_until);
+CREATE INDEX deadline_alert_tenant ON deadline_alerts(tenant_id,job_id,detected_at);

@@ -3,6 +3,8 @@ package io.kalachakra.dispatch.app.api;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import io.kalachakra.dispatch.domain.Fire;
+import io.kalachakra.dispatch.domain.DeadlinePolicy;
+import io.kalachakra.dispatch.persistence.DeadlineStore;
 import io.kalachakra.dispatch.domain.DispatchType;
 import io.kalachakra.dispatch.domain.HttpDispatch;
 import io.kalachakra.dispatch.domain.MisfireAudit;
@@ -31,7 +33,7 @@ public class ManagementApi {
     public ManagementApi(PlatformStore db){this.db=db;}
     record TenantRequest(String id){}
     record GroupRequest(String id){}
-    record JobRequest(String id,String groupId,String handler,String payload,int maxAttempts,String cron,String zone,Schedule.MisfirePolicy policy,Integer catchUpLimit,Boolean startPaused,DispatchType dispatchType,HttpDispatchRequest http,ScheduleSettings.Trigger triggerType,String eventName){}
+    record JobRequest(String id,String groupId,String handler,String payload,int maxAttempts,String cron,String zone,Schedule.MisfirePolicy policy,Integer catchUpLimit,Boolean startPaused,DispatchType dispatchType,HttpDispatchRequest http,ScheduleSettings.Trigger triggerType,String eventName,DeadlinePolicy deadline){}
     record HttpDispatchRequest(String url,String method,Integer timeoutSeconds,String authenticationRef,
                                Boolean idempotent,Integer callbackTimeoutSeconds){
         HttpDispatch domain(){
@@ -129,7 +131,7 @@ public class ManagementApi {
                 throw new IllegalArgumentException("EVENT does not support misfire recovery");
         }else if(req.eventName()!=null||req.triggerType()!=null&&req.triggerType()!=ScheduleSettings.Trigger.CRON)
             throw new IllegalArgumentException("Create CRON or EVENT; use trigger-type to replace time trigger");
-        return db.createJob(new PlatformStore.Job(tenant,req.id(),req.groupId(),req.handler(),req.payload(),req.maxAttempts(),req.dispatchType(),req.http()==null?null:req.http().domain()),
+        return db.createJob(new PlatformStore.Job(tenant,req.id(),req.groupId(),req.handler(),req.payload(),req.maxAttempts(),req.dispatchType(),req.http()==null?null:req.http().domain(),req.deadline()),
             req.cron(),ZoneId.of(req.zone()),event?Schedule.MisfirePolicy.SKIP:req.policy(),event?1:Objects.requireNonNull(req.catchUpLimit()),Boolean.TRUE.equals(req.startPaused()),req.eventName());
     }
     @GetMapping("/{tenant}/jobs")
@@ -141,6 +143,19 @@ public class ManagementApi {
     @GetMapping("/{tenant}/jobs/{job}/dispatch")
     public PlatformStore.DispatchConfiguration dispatch(@PathVariable("tenant") String tenant,@PathVariable("job") String job){
         return db.dispatchConfiguration(tenant,job).orElseThrow(NoSuchElementException::new);
+    }
+    @GetMapping("/{tenant}/jobs/{job}/deadline")
+    public DeadlineStore.Configuration deadline(@PathVariable("tenant") String tenant,@PathVariable("job") String job){
+        return db.deadlines.configuration(tenant,job);
+    }
+    @PutMapping("/{tenant}/jobs/{job}/deadline")
+    public DeadlineStore.Configuration deadline(@PathVariable("tenant") String tenant,@PathVariable("job") String job,@RequestBody DeadlineStore.Configuration req){
+        return db.deadlines.configure(tenant,job,req.deadline());
+    }
+    @GetMapping("/{tenant}/jobs/{job}/deadline-alerts")
+    public List<DeadlineStore.Alert> deadlineAlerts(@PathVariable("tenant") String tenant,@PathVariable("job") String job,
+        @RequestParam(name="limit",defaultValue="100") int limit){
+        return db.deadlines.alerts(tenant,job,limit);
     }
     @PutMapping("/{tenant}/jobs/{job}")
     public Schedule update(@PathVariable("tenant") String tenant,@PathVariable("job") String job,@RequestBody ScheduleRequest req){
@@ -156,8 +171,8 @@ public class ManagementApi {
     public List<ExecutionView> executions(@PathVariable("tenant") String tenant,@PathVariable("job") String job,@RequestParam(name="limit",defaultValue="100") int limit){
         return db.executions(tenant,job,limit).stream().map(ExecutionView::from).toList();
     }
-    record ExecutionView(String id,String scheduleId,String queue,String handler,String payload,int maxAttempts,String status,int attempts,long leaseUntil,String result,DispatchType dispatchType){
-        static ExecutionView from(PlatformStore.Execution e){return new ExecutionView(e.id(),e.scheduleId(),e.queue(),e.handler(),e.payload(),e.maxAttempts(),e.status(),e.attempts(),e.leaseUntil(),e.result(),e.dispatchType());}
+    record ExecutionView(String id,String scheduleId,String queue,String handler,String payload,int maxAttempts,String status,int attempts,long leaseUntil,String result,DispatchType dispatchType,Long deadlineAt,String deadlineStatus,Long completedAt){
+        static ExecutionView from(PlatformStore.Execution e){return new ExecutionView(e.id(),e.scheduleId(),e.queue(),e.handler(),e.payload(),e.maxAttempts(),e.status(),e.attempts(),e.leaseUntil(),e.result(),e.dispatchType(),e.deadlineAt(),e.deadlineStatus(),e.completedAt());}
     }
     @GetMapping("/{tenant}/jobs/{job}/executions/{id}/attempts")
     public List<PlatformStore.Attempt> attempts(@PathVariable("tenant") String tenant,@PathVariable("job") String job,@PathVariable("id") String id){

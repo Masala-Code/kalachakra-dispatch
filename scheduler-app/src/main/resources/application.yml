@@ -12,6 +12,11 @@ spring:
     password: ${SCHEDULER_DB_PASSWORD:}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:16}
+  mail:
+    properties:
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 15000
+      mail.smtp.writetimeout: 15000
   lifecycle:
     timeout-per-shutdown-phase: 30s
 management:
@@ -35,6 +40,13 @@ kalachakra:
   http-allowed-origins: ${HTTP_ALLOWED_ORIGINS:}
   http-dispatch-workers: ${HTTP_DISPATCH_WORKERS:4}
   http-dispatch-poll-ms: ${HTTP_DISPATCH_POLL_MS:1000}
+
+  deadline-monitor-enabled: ${DEADLINE_MONITOR_ENABLED:false}
+  deadline-batch-size: ${DEADLINE_BATCH_SIZE:100}
+  deadline-poll-ms: ${DEADLINE_POLL_MS:5000}
+  alert-publisher-enabled: ${ALERT_PUBLISHER_ENABLED:false}
+  alert-poll-ms: ${ALERT_POLL_MS:1000}
+  alert-mail-from: ${ALERT_MAIL_FROM:}
 
 springdoc:
   api-docs:

@@ -38,13 +38,21 @@ public final class HttpTransport {
     }
     public int invoke(String tenant, HttpDispatch spec, String payload, String id, String token, int attempt)
             throws IOException,InterruptedException {
+        return invoke(tenant,spec,payload,id,token,attempt,false);
+    }
+    /** A notification is not a job execution: never send its execution claim token. */
+    public int notify(String tenant,HttpDispatch spec,String payload,String alertId,int attempt)throws IOException,InterruptedException{
+        return invoke(tenant,spec,payload,alertId,null,attempt,true);
+    }
+    private int invoke(String tenant,HttpDispatch spec,String payload,String id,String token,int attempt,boolean notification)
+            throws IOException,InterruptedException {
         URI uri=HttpDispatch.validateUri(spec.url());
         if(!origins.getOrDefault(tenant,Set.of()).contains(origin(uri)))
             throw new IllegalArgumentException("HTTP origin not allowed for tenant");
         var builder=HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(spec.timeoutSeconds()))
-            .header("Idempotency-Key",id).header("X-Kalachakra-Execution-Id",id)
+            .header("Idempotency-Key",notification?"deadline-"+id:id).header(notification?"X-Kalachakra-Alert-Id":"X-Kalachakra-Execution-Id",id)
             .header("X-Kalachakra-Attempt",Integer.toString(attempt));
-        if(spec.callbackTimeoutSeconds()>0)builder.header("X-Kalachakra-Claim-Token",token);
+        if(!notification&&spec.callbackTimeoutSeconds()>0)builder.header("X-Kalachakra-Claim-Token",token);
         if(spec.authenticationRef()!=null){
             String credential=credentials.apply(tenant,spec.authenticationRef());
             if(credential==null||credential.isBlank())throw new IllegalArgumentException("HTTP credential unavailable");

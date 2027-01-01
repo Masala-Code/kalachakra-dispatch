@@ -41,7 +41,7 @@ class FreshSchemaTest {
         try(var r=c.getMetaData().getTables(null,"PUBLIC",null,new String[]{"BASE TABLE","TABLE"})){
             while(r.next())tables.add(r.getString("TABLE_NAME").toUpperCase(Locale.ROOT));
         }
-        assertEquals(Set.of("SCHEDULES","FIRES","TENANTS","EXECUTION_GROUPS","JOBS","EXECUTIONS","EVENT_OUTBOX","EXECUTORS","BUSINESS_CALENDARS","CALENDAR_DATES","MISFIRE_AUDIT","SCHEDULE_CALENDAR_MEMBERS","EXECUTION_ATTEMPTS","EVENT_RECEIPTS"),tables);
+        assertEquals(Set.of("SCHEDULES","FIRES","TENANTS","EXECUTION_GROUPS","JOBS","EXECUTIONS","EVENT_OUTBOX","EXECUTORS","BUSINESS_CALENDARS","CALENDAR_DATES","MISFIRE_AUDIT","SCHEDULE_CALENDAR_MEMBERS","EXECUTION_ATTEMPTS","EVENT_RECEIPTS","DEADLINE_ALERTS"),tables);
         try(var s=c.createStatement()){
             s.executeQuery("SELECT calendar_set_version FROM schedules").close();
             s.executeQuery("SELECT logical_id,revision_no,display_name,valid_from,valid_to FROM business_calendars").close();

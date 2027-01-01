@@ -28,6 +28,7 @@ public final class PlatformStore {
     private final TransactionTemplate transactions;
     public final JdbcStore schedules;
     public final Scheduler scheduler;
+    public final DeadlineStore deadlines;
 
     public PlatformStore(DataSource data,Duration grace) {
         jdbc = new JdbcTemplate(data);
@@ -35,11 +36,15 @@ public final class PlatformStore {
         transactions = new TransactionTemplate(new JdbcTransactionManager(data));
         schedules = new JdbcStore(jdbc,transactions,this::onFire);
         scheduler = new Scheduler(schedules,grace);
+        deadlines = new DeadlineStore(jdbc,transactions,this::now);
     }
     public void initializeH2() { schedules.initialize(); }
     public record Group(String tenantId,String groupId,String queueName){}
     public record Job(String tenantId,String jobId,String groupId,String handler,String payload,int maxAttempts,
-                      DispatchType dispatchType,HttpDispatch http){
+                      DispatchType dispatchType,HttpDispatch http,DeadlinePolicy deadline){
+        public Job(String tenantId,String jobId,String groupId,String handler,String payload,int maxAttempts,DispatchType dispatchType,HttpDispatch http){
+            this(tenantId,jobId,groupId,handler,payload,maxAttempts,dispatchType,http,null);
+        }
         public Job(String tenantId,String jobId,String groupId,String handler,String payload,int maxAttempts){
             this(tenantId,jobId,groupId,handler,payload,maxAttempts,DispatchType.MQ,null);
         }
@@ -47,7 +52,11 @@ public final class PlatformStore {
     }
     public record DispatchConfiguration(DispatchType dispatchType,String groupId,HttpDispatch http){}
     public record Execution(String id,String scheduleId,String queue,String handler,String payload,int maxAttempts,
-                            String status,int attempts,String token,long leaseUntil,String result,DispatchType dispatchType,HttpDispatch http){
+                            String status,int attempts,String token,long leaseUntil,String result,DispatchType dispatchType,HttpDispatch http,
+                            Long deadlineAt,String deadlineStatus,Long completedAt){
+        public Execution(String id,String scheduleId,String queue,String handler,String payload,int maxAttempts,String status,int attempts,String token,long leaseUntil,String result,DispatchType dispatchType,HttpDispatch http){
+            this(id,scheduleId,queue,handler,payload,maxAttempts,status,attempts,token,leaseUntil,result,dispatchType,http,null,"DISABLED",null);
+        }
         public Execution(String id,String scheduleId,String queue,String handler,String payload,int maxAttempts,
                          String status,int attempts,String token,long leaseUntil,String result){
             this(id,scheduleId,queue,handler,payload,maxAttempts,status,attempts,token,leaseUntil,result,DispatchType.MQ,null);
@@ -100,19 +109,23 @@ public final class PlatformStore {
         String payload=http&&job.payload()==null?"{}":job.payload();
         if(payload==null||payload.isEmpty()||payload.length()>2000||job.maxAttempts()<1||job.maxAttempts()>10)
             throw new IllegalArgumentException("Invalid payload (1-2000 characters), or maxAttempts (1-10)");
-        var spec=job.http();
+        var spec=job.http();var deadline=job.deadline();
         var schedule=eventName==null?scheduler.prepare(id,cron,zone,policy,catchUp,startPaused):scheduler.prepareEvent(id,eventName,zone,startPaused);
         schedules.insert(schedule,s -> named.update("""
             INSERT INTO jobs(schedule_id,tenant_id,job_id,group_id,handler,payload,max_attempts,
-                dispatch_type,http_url,http_method,http_timeout_seconds,http_auth_ref,http_idempotent,http_callback_seconds)
-            VALUES(:id,:tenant,:job,:groupId,:handler,:payload,:attempts,:type,:url,:method,:timeout,:auth,:safe,:callback)
+                dispatch_type,http_url,http_method,http_timeout_seconds,http_auth_ref,http_idempotent,http_callback_seconds,
+                deadline_reference,deadline_interval_seconds,alert_type,alert_destination,alert_auth_ref)
+            VALUES(:id,:tenant,:job,:groupId,:handler,:payload,:attempts,:type,:url,:method,:timeout,:auth,:safe,:callback,:deadlineRef,:deadlineInterval,:alertType,:destination,:alertAuth)
             """,new MapSqlParameterSource().addValue("id",id).addValue("tenant",job.tenantId())
                 .addValue("job",job.jobId()).addValue("groupId",job.groupId()).addValue("handler",http?"http":job.handler())
                 .addValue("payload",payload).addValue("attempts",job.maxAttempts())
                 .addValue("type",job.dispatchType().name()).addValue("url",spec==null?null:spec.url())
                 .addValue("method",spec==null?null:spec.method()).addValue("timeout",spec==null?null:spec.timeoutSeconds())
                 .addValue("auth",spec==null?null:spec.authenticationRef()).addValue("safe",spec==null?null:spec.idempotent()?1:0)
-                .addValue("callback",spec==null?null:spec.callbackTimeoutSeconds())));
+                .addValue("callback",spec==null?null:spec.callbackTimeoutSeconds())
+                .addValue("deadlineRef",deadline==null?null:deadline.reference().name()).addValue("deadlineInterval",deadline==null?null:deadline.intervalSeconds())
+                .addValue("alertType",deadline==null?null:deadline.alertType().name()).addValue("destination",deadline==null?null:deadline.alertDestination())
+                .addValue("alertAuth",deadline==null?null:deadline.authenticationRef())));
         LOG.info("job_created scheduleId={} dispatchType={} maxAttempts={} paused={}",id,job.dispatchType(),job.maxAttempts(),startPaused);
         return schedule;
     }
@@ -183,20 +196,26 @@ public final class PlatformStore {
         // Hook runs inside JdbcStore.change's transaction, on the same DataSource.
         int n=jdbc.update("""
             INSERT INTO executions(id,schedule_id,queue_name,handler,payload,max_attempts,status,attempts,lease_until,updated_at,
-              dispatch_type,http_url,http_method,http_timeout_seconds,http_auth_ref,http_idempotent,http_callback_seconds)
+              dispatch_type,http_url,http_method,http_timeout_seconds,http_auth_ref,http_idempotent,http_callback_seconds,
+              deadline_reference,deadline_interval_seconds,alert_type,alert_destination,alert_auth_ref,deadline_at,deadline_status)
             SELECT ?,j.schedule_id,CASE WHEN j.dispatch_type='HTTP' THEN 'http.' || j.schedule_id ELSE g.queue_name END,
               j.handler,j.payload,j.max_attempts,?,0,0,?,j.dispatch_type,j.http_url,j.http_method,j.http_timeout_seconds,
-              j.http_auth_ref,j.http_idempotent,j.http_callback_seconds
+              j.http_auth_ref,j.http_idempotent,j.http_callback_seconds,
+              j.deadline_reference,j.deadline_interval_seconds,j.alert_type,j.alert_destination,j.alert_auth_ref,
+              CASE j.deadline_reference WHEN 'SCHEDULED_TIME' THEN ?+j.deadline_interval_seconds*1000.0
+                WHEN 'TRIGGER_TIME' THEN ?+j.deadline_interval_seconds*1000.0 ELSE NULL END,
+              CASE WHEN j.deadline_reference IS NULL THEN 'DISABLED' WHEN j.deadline_reference='EXECUTION_START_TIME' THEN 'WAITING_START' ELSE 'PENDING' END
             FROM jobs j LEFT JOIN execution_groups g ON g.tenant_id=j.tenant_id AND g.group_id=j.group_id
             WHERE j.schedule_id=?
-            """,f.id(),f.kind()==Fire.Kind.HELD?"HELD":"PENDING",f.recordedAt().toEpochMilli(),f.scheduleId());
+            """,f.id(),f.kind()==Fire.Kind.HELD?"HELD":"PENDING",f.recordedAt().toEpochMilli(),f.scheduledAt().toEpochMilli(),f.recordedAt().toEpochMilli(),f.scheduleId());
         if(n!=1)throw new DataRetrievalFailureException("No execution route for schedule "+f.scheduleId());
         jdbc.update("INSERT INTO event_outbox(id,queue_name,state,available_at,lease_until,attempts,dispatch_type) SELECT e.id,e.queue_name,?, ?,0,0,e.dispatch_type FROM executions e WHERE e.id=?",
             f.kind()==Fire.Kind.HELD?"HELD":"READY",f.recordedAt().toEpochMilli(),f.id());
     }
     private Execution readExecution(ResultSet r,int rowNum) throws SQLException {
-        return new Execution(r.getString("id"),r.getString("schedule_id"),r.getString("queue_name"),r.getString("handler"),r.getString("payload"),r.getInt("max_attempts"),r.getString("status"),r.getInt("attempts"),r.getString("claim_token"),r.getLong("lease_until"),r.getString("result"),DispatchType.valueOf(r.getString("dispatch_type")),readHttp(r));
+        return new Execution(r.getString("id"),r.getString("schedule_id"),r.getString("queue_name"),r.getString("handler"),r.getString("payload"),r.getInt("max_attempts"),r.getString("status"),r.getInt("attempts"),r.getString("claim_token"),r.getLong("lease_until"),r.getString("result"),DispatchType.valueOf(r.getString("dispatch_type")),readHttp(r),nullableLong(r,"deadline_at"),r.getString("deadline_status"),nullableLong(r,"completed_at"));
     }
+    private static Long nullableLong(ResultSet r,String column)throws SQLException{long value=r.getLong(column);return r.wasNull()?null:value;}
     private HttpDispatch readHttp(ResultSet r)throws SQLException{
         return "HTTP".equals(r.getString("dispatch_type"))?new HttpDispatch(r.getString("http_url"),
             r.getString("http_method"),r.getInt("http_timeout_seconds"),r.getString("http_auth_ref"),
@@ -272,10 +291,11 @@ public final class PlatformStore {
                 (SELECT 1 FROM executions e WHERE e.id=? AND e.status='RUNNING' AND e.lease_until<=?)
                 """,now,id,id,now);
             if(expired>0)LOG.warn("execution_lease_expired executionId={} queue={} recovery=attempted",id,queue);
-            jdbc.update("""
+            int finalExpired=jdbc.update("""
                 UPDATE executions SET status='FAILED',result='Final attempt lease expired; outcome unknown',claim_token=NULL,lease_until=0,updated_at=?
                 WHERE id=? AND queue_name=? AND status='RUNNING' AND lease_until<=? AND attempts>=max_attempts
                 """,now,id,queue,now);
+            if(finalExpired==1){deadlines.finish(id,now,"FAILED");return Optional.empty();}
             if(!settings.withinWindow(Instant.ofEpochMilli(now),zone)){
                 terminalSkip(id,queue,now,"Execution window closed");return Optional.empty();
             }
@@ -291,6 +311,7 @@ public final class PlatformStore {
                 """,new MapSqlParameterSource().addValue("token",token).addValue("until",now+lease.toMillis())
                 .addValue("now",now).addValue("id",id).addValue("queue",queue));
             if(n!=1)return Optional.empty();
+            deadlines.start(id,now);
             var result=execution(id).orElseThrow(() -> new DataRetrievalFailureException("Claimed execution missing"));
             jdbc.update("INSERT INTO execution_attempts(execution_id,attempt_no,claim_token,status,started_at) VALUES(?,?,?,'RUNNING',?)",id,result.attempts(),token,now);
             return Optional.of(result);
@@ -301,7 +322,7 @@ public final class PlatformStore {
     private void terminalSkip(String id,String queue,long now,String reason) {
         int skipped=jdbc.update("UPDATE executions SET status='SKIPPED',result=?,updated_at=?,claim_token=NULL,lease_until=0 WHERE id=? AND queue_name=? AND (status='PENDING' OR (status='RUNNING' AND lease_until<=?))",
             reason,now,id,queue,now);
-        if(skipped==1)LOG.debug("execution_skip_staged executionId={} queue={} reason={}",id,queue,reason);
+        if(skipped==1){deadlines.finish(id,now,"SKIPPED");LOG.debug("execution_skip_staged executionId={} queue={} reason={}",id,queue,reason);}
     }
     public boolean renew(Execution e,Duration lease) {
         long now=now();
@@ -343,6 +364,7 @@ public final class PlatformStore {
                 .addValue("result",bounded).addValue("now",now).addValue("id",id).addValue("token",token))!=1)return false;
             if(jdbc.update("UPDATE execution_attempts SET status=?,finished_at=?,result=? WHERE execution_id=? AND attempt_no=? AND claim_token=? AND status='RUNNING'",
                 outcome.name(),now,bounded,id,attempt,token)!=1)throw new DataRetrievalFailureException("Attempt record missing");
+            if(outcome!=Completion.RETRY)deadlines.finish(id,now,outcome.name());
             return true;
         });
         if(accepted)LOG.info("completion_accepted executionId={} attempt={} outcome={}",id,attempt,outcome);
@@ -438,6 +460,7 @@ public final class PlatformStore {
             now,reason,id,e.attempts());
         jdbc.update("UPDATE executions SET status='FAILED',result=?,claim_token=NULL,lease_until=0,updated_at=? WHERE id=?",
             reason,now,id);
+        deadlines.finish(id,now,"FAILED");
         LOG.warn("http_execution_expired executionId={} attempt={}",id,e.attempts());return true;
     }
     /** Only HTTP jobs configured for callbacks accept external terminal completion. */
@@ -476,6 +499,7 @@ public final class PlatformStore {
             long now=now();
             if(jdbc.update("UPDATE executions SET status=?,result=?,updated_at=? WHERE id=? AND schedule_id=? AND status='HELD'",
                 release?"PENDING":"SKIPPED",release?"Recovery released":"Recovery dropped",now,executionId,scheduleId)!=1)return false;
+            if(!release)deadlines.finish(executionId,now,"SKIPPED");
             if(jdbc.update("UPDATE event_outbox SET state=?,available_at=? WHERE id=? AND state='HELD'",
                 release?"READY":"CANCELLED",now,executionId)!=1)throw new DataRetrievalFailureException("Held outbox missing");
             jdbc.update("INSERT INTO misfire_audit(id,schedule_id,from_time,through_time,observed_at,action,fire_id) SELECT ?,schedule_id,scheduled_at,scheduled_at,?,?,id FROM fires WHERE id=?",

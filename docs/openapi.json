@@ -405,6 +405,124 @@
         }
       }
     },
+    "/api/tenants/{tenant}/jobs/{job}/deadline": {
+      "get": {
+        "tags": [
+          "Deadline alerts"
+        ],
+        "summary": "Get deadline configuration",
+        "description": "Returns the job policy (null when disabled).",
+        "operationId": "deadline",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Configuration"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Deadline alerts"
+        ],
+        "summary": "Set or clear deadline configuration",
+        "description": "Sets policy for future executions only; use {\"deadline\":null} to disable. Existing executions retain snapshots.",
+        "operationId": "deadline_1",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Configuration"
+              },
+              "example": {
+                "deadline": {
+                  "reference": "SCHEDULED_TIME",
+                  "intervalSeconds": 1800,
+                  "alertType": "EMAIL",
+                  "alertDestination": "operations@example.com"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Configuration"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
     "/api/tenants/{tenant}/jobs/{job}/calendars": {
       "put": {
         "tags": [
@@ -639,7 +757,7 @@
           "Tenant and job management"
         ],
         "summary": "Create job and schedule",
-        "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1\u201310; catchUpLimit 1\u20131000; startPaused optional. dispatchType defaults to MQ; HTTP uses http settings without groupId or handler. See HTTP dispatch guide. For EVENT, supply triggerType=EVENT and eventName instead of cron; omit misfire settings.",
+        "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1\u201310; catchUpLimit 1\u20131000; startPaused optional. dispatchType defaults to MQ; HTTP uses http settings without groupId or handler. See HTTP dispatch guide. For EVENT, supply triggerType=EVENT and eventName instead of cron; omit misfire settings. Optional deadline sets completion tracking for new executions.",
         "operationId": "job",
         "parameters": [
           {
@@ -2100,6 +2218,70 @@
         }
       }
     },
+    "/api/tenants/{tenant}/jobs/{job}/deadline-alerts": {
+      "get": {
+        "tags": [
+          "Deadline alerts"
+        ],
+        "summary": "List deadline alerts",
+        "description": "Returns tenant/job-scoped breach history and notification delivery status.",
+        "operationId": "deadlineAlerts",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Alert"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
     "/api/tenants/{tenant}/forecast": {
       "get": {
         "tags": [
@@ -2895,6 +3077,44 @@
           }
         }
       },
+      "Configuration": {
+        "type": "object",
+        "properties": {
+          "deadline": {
+            "$ref": "#/components/schemas/DeadlinePolicy"
+          }
+        }
+      },
+      "DeadlinePolicy": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED_TIME",
+              "TRIGGER_TIME",
+              "EXECUTION_START_TIME"
+            ]
+          },
+          "intervalSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "alertType": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "WEBHOOK"
+            ]
+          },
+          "alertDestination": {
+            "type": "string"
+          },
+          "authenticationRef": {
+            "type": "string"
+          }
+        }
+      },
       "CalendarSetRequest": {
         "type": "object",
         "properties": {
@@ -3045,6 +3265,9 @@
           },
           "eventName": {
             "type": "string"
+          },
+          "deadline": {
+            "$ref": "#/components/schemas/DeadlinePolicy"
           }
         }
       },
@@ -3613,6 +3836,17 @@
               "MQ",
               "HTTP"
             ]
+          },
+          "deadlineAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deadlineStatus": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -3679,6 +3913,52 @@
           "callbackTimeoutSeconds": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "Alert": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "deadlineAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "detectedAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "executionStatus": {
+            "type": "string"
+          },
+          "alertType": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "WEBHOOK"
+            ]
+          },
+          "deliveryStatus": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deliveredAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastError": {
+            "type": "string"
           }
         }
       },

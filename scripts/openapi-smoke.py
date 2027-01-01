@@ -29,14 +29,14 @@ with tempfile.TemporaryDirectory(prefix="kalachakra-openapi-") as work:
             else:raise RuntimeError("Server did not become healthy")
             spec=json.loads(fetch("/v3/api-docs"))
             ops=sum(1 for p in spec["paths"].values() for m in p if m in ("get","post","put","patch","delete"))
-            assert ops==44,ops
+            assert ops==47,ops
             assert b"swagger" in fetch("/swagger-ui.html").lower()
             assert b"openapi:" in fetch("/v3/api-docs.yaml")
             assert spec["components"]["securitySchemes"]["tenantBearer"]["scheme"]=="bearer"
             # Portable copy for importing into local tools, not the smoke test's transient port.
             spec["servers"]=[{"url":"http://localhost:8080","description":"Default local Kalachakra server"}]
             (root/"docs/openapi.json").write_text(json.dumps(spec,indent=2)+"\n")
-            print("PASS: executable served Swagger UI, JSON/YAML and all 44 operations; portable OpenAPI JSON exported")
+            print("PASS: executable served Swagger UI, JSON/YAML and all 47 operations; portable OpenAPI JSON exported")
         except Exception:
             print(log.read_text()[-6000:]);raise
         finally:

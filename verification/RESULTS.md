@@ -62,6 +62,15 @@ The six Dependabot changes were applied individually to the current v0.23.0 sour
 
 [Combined validation](https://github.com/Masala-Code/kalachakra-dispatch/actions/runs/52901603011): all seven modules built; 82 JUnit tests passed, one external-database test skipped, zero failures/errors. Excel import/export and invalid-workbook regression tests, JDBC driver discovery, all 44 API operations, real RabbitMQ dispatch, active-active scheduling and HTTP/event smoke tests passed. The published v0.23.0 tag and binaries are unchanged. Native Oracle database connectivity and migration execution were not exercised by the driver-discovery test. The release publication workflow was not invoked.
 
+## Deadline alerts source validation — 2027-01-01 (unreleased)
+
+- Compiled all seven modules from current source with Java 21. The full Maven invocation was blocked by the environment's dependency resolution; direct compilation/JUnit used dependencies from the prior executable plus the required test/mail libraries. This does not replace CI against the pinned Maven dependency graph.
+- 94 JUnit tests passed, three environment-dependent tests skipped (including live RabbitMQ/external DB), zero failures. Coverage includes H2 fresh and incremental DDL (including dialect simulation), active-active deadline acquisition, late completion, retries, snapshot isolation, direct HTTP/event execution, tenant-scoped APIs, email template, webhook allowlist and alert recovery.
+- Real Spring Boot server smoke: persisted a pending MQ execution with a one-second deadline, detected one breach, delivered a webhook once to a local HTTP 204 endpoint and recorded SENT without modifying execution status. Generated and verified the 47-operation OpenAPI document from the running server.
+- Live SMTP relay, native PostgreSQL/Oracle upgrade and current pinned full Maven build require additional validation. No release tag/artifact was changed.
+
+Reproduce with `mvn clean verify` and `python3 scripts/deadline-smoke.py`.
+
 ## Not yet verified
 
 Full native PostgreSQL integration matrix, native Oracle, RabbitMQ multi-node

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Optional completion deadlines for MQ and HTTP executions: scheduled, trigger or first-claim reference; durable breach audit, active-active monitor and independent email/webhook notification publishing. New policy/history APIs and additive deadline migrations for PostgreSQL, Oracle and H2.
+
 - Update GitHub Actions checkout to v7 and setup-java to v6, Maven Compiler Plugin to 3.16.0, Maven Surefire Plugin to 3.7.0, Oracle JDBC to 23.26.4.0.0 and Apache POI to 6.0.1.
 - Add an offline Oracle JDBC driver-discovery regression test. Published v0.23.0 binaries remain unchanged; native Oracle connectivity requires environment-specific validation.
 

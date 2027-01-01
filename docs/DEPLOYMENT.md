@@ -24,7 +24,7 @@ The worker has no database module or JDBC driver dependencies.
 | Layer | Technology |
 |---|---|
 | Runtime and build | Java 21, Maven 3.9+ |
-| Server/API | Spring Boot 4.2.1, Spring MVC, Jackson 3 |
+| Server/API | Spring Boot 4.2.1, Spring MVC, Jackson 3; optional Spring Mail alerts |
 | Scheduling | cron-utils 9.2.1 and the Java time API; no Quartz |
 | Persistence | Spring JDBC 7.1.1, JdbcTemplate, NamedParameterJdbcTemplate, TransactionTemplate, HikariCP; no ORM |
 | Broker | Spring AMQP 4.2.1, RabbitTemplate, RabbitAdmin, cached channels, MANUAL acknowledgements and persistent RabbitMQ messages |
@@ -154,13 +154,17 @@ Reference executor setup and API contract: [EXECUTION-API.md](EXECUTION-API.md).
 The server does not run tenant code. Configure authentication, TLS, RabbitMQ
 tenant routing permissions and management endpoint access before remote exposure.
 
+## Deadline monitor and alert publisher
+
+Enable the independent roles and configure notifications using the [deadline alerts guide](DEADLINE-ALERTS.md). Both roles are disabled by default and may run together or independently against the shared database. Email uses SMTP, webhooks use approved HTTP origins; neither requires RabbitMQ.
+
 ## Database schema — fresh installation
 
 Run the following commands from the repository root.
 
-All 14 tables, columns, primary keys, foreign keys, unique indexes and other indexes
+All 15 tables, columns, primary keys, foreign keys, unique indexes and other indexes
 are defined directly in the initial schema. No migration statements or seed data
-updates are needed for fresh installations. Back up existing databases and stop all instances before migrations. Existing original 0.22.0 databases require the [HTTP schema upgrade](HTTP-DISPATCH.md#existing-installations), then the [event schema upgrade](EVENT-TRIGGERS.md#data-model-and-upgrade). HTTP-enabled installations require only the event upgrade. H2 uses the complete same standalone SQL resource through
+updates are needed for fresh installations. Back up existing databases and stop all instances before migrations. Existing original 0.22.0 databases require the [HTTP schema upgrade](HTTP-DISPATCH.md#existing-installations), then the [event schema upgrade](EVENT-TRIGGERS.md#data-model-and-upgrade). HTTP-enabled installations require the event upgrade if not already applied. When building main, also apply the [deadline migration](DEADLINE-ALERTS.md#database-upgrade) after the event migration. H2 uses the complete same standalone SQL resource through
 `JdbcStore.initialize()`; it may initialize an already-created matching schema without
 changing it. PostgreSQL and Oracle scripts are intended to be run once on an empty
 dedicated schema.

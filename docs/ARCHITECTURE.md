@@ -149,6 +149,7 @@ erDiagram
   FIRES ||--o| EXECUTIONS : execution_id
   EXECUTIONS ||--o{ EXECUTION_ATTEMPTS : attempts
   EXECUTIONS ||--o| EVENT_OUTBOX : publishes
+  EXECUTIONS ||--o| DEADLINE_ALERTS : breaches
   EXECUTORS }o..|| EXECUTION_GROUPS : logical_queue
   SCHEDULES {
     varchar event_name
@@ -181,7 +182,7 @@ execution uses the same ID as its fire and outbox row. EXECUTORS relates by
 queue name, not FK. The platform creates the job/schedule pair and fire/execution/
 outbox trio transactionally; the schema itself also supports standalone core
 schedule tests without job metadata. See the [schema scripts](../scheduler-persistence/src/main/resources/db)
-for the exact 14-table physical definitions.
+for the exact 15-table physical definitions.
 
 | Table | Purpose |
 |---|---|
@@ -193,7 +194,8 @@ for the exact 14-table physical definitions.
 | BUSINESS_CALENDARS | Immutable calendar revisions |
 | CALENDAR_DATES | Holiday / working overrides |
 | SCHEDULE_CALENDAR_MEMBERS | Versioned calendar set membership |
-| EXECUTIONS | Current execution state and fenced claim |
+| EXECUTIONS | Current execution state, fenced claim and deadline snapshot |
+| DEADLINE_ALERTS | Breach audit and independent leased notification delivery |
 | EXECUTION_ATTEMPTS | Individual run attempt history |
 | EVENT_OUTBOX | Reliable at-least-once publishing |
 | EVENT_RECEIPTS | Tenant event history, deduplication and fan-out counts |
@@ -422,6 +424,10 @@ and executor heartbeats. The 1000-logical-queue simulation is not a broker load
 certification. Local single-node RabbitMQ tests and executable smoke passed; live Oracle/PostgreSQL, broker cluster failover and production sizing remain unverified.
 Management REST and Swagger must be restricted to authorized operators; tenant
 bearer tokens protect callback endpoints, not management endpoints.
+
+## Deadline alert runtime (main, unreleased)
+
+The job policy is snapshotted on execution creation. The indexed deadline monitor acquires only due execution rows using a conditional update; it persists the breach and alert together. Terminal completion resolves the deadline in the same execution transaction, including late completions when the monitor is offline. The independent alert publisher claims alert rows with expiring tokens, sends email or HTTP outside the transaction and records accepted delivery or a bounded retry. The notification outbox does not modify job execution state. See [Deadline alerts](DEADLINE-ALERTS.md).
 
 ## Observability
 

@@ -86,6 +86,7 @@ Kalachakra is not affiliated with or endorsed by them.
 | Forecasting | Read-only single-job or tenant forecast; fixed-delay and event-specific limits |
 | Dispatch | Transactional outbox, confirmed at-least-once MQ publishing to tenant/group queues or direct HTTP dispatch |
 | Execution tracking | Fenced claims, attempts, outcomes, retry history and executor heartbeats |
+| Deadline alerts (main, unreleased) | Optional per-job completion deadlines; email or webhook notifications |
 | Events | Tenant-authenticated named events, durable receipts and duplicate-event prevention |
 
 See [operational behaviour](docs/OPERATIONAL-BEHAVIOUR.md) for detailed
@@ -137,7 +138,7 @@ versions, build requirements and configuration.
   Start the server with `java -jar scheduler-app/target/scheduler-app-0.23.0.jar`.
 - **Interactive API:** Open [Swagger UI](http://localhost:8080/swagger-ui.html)
   after starting the server. The [API reference](docs/API-REFERENCE.md)
-  includes all 44 REST operations and examples.
+  includes all 47 REST operations and examples on main (44 in the v0.23.0 release).
 - **Deployment:** See [installation and deployment](docs/DEPLOYMENT.md) for
   PostgreSQL/Oracle scripts, RabbitMQ, HTTP dispatch and independent roles.
 
@@ -145,7 +146,7 @@ versions, build requirements and configuration.
 Existing v0.22.0 databases need the applicable
 [HTTP](docs/HTTP-DISPATCH.md#existing-installations) and
 [event](docs/EVENT-TRIGGERS.md#data-model-and-upgrade) schema upgrades;
-fresh installations use the standalone schema. See the [changelog](CHANGELOG.md).
+fresh installations use the standalone schema. Main additionally requires the [deadline migration](docs/DEADLINE-ALERTS.md#database-upgrade) for existing v0.23.0 databases. See the [changelog](CHANGELOG.md).
 
 ## Documentation
 
@@ -153,7 +154,7 @@ fresh installations use the standalone schema. See the [changelog](CHANGELOG.md)
 |---|---|
 | Getting started | [Quick start](docs/QUICKSTART.md) · [Installation and deployment](docs/DEPLOYMENT.md) |
 | Architecture | [Architecture and data model](docs/ARCHITECTURE.md) · [Cyber hygiene](docs/CYBER_HYGIENE.md) · [Enterprise use cases](docs/ENTERPRISE_USE_CASES.md) |
-| Scheduling | [Operational behaviour](docs/OPERATIONAL-BEHAVIOUR.md) · [Business calendars](docs/CALENDARS.md) · [Composition and forecast](docs/COMPOSITION-AND-FORECAST.md) · [Event triggers](docs/EVENT-TRIGGERS.md) |
+| Scheduling | [Operational behaviour](docs/OPERATIONAL-BEHAVIOUR.md) · [Deadline alerts](docs/DEADLINE-ALERTS.md) · [Business calendars](docs/CALENDARS.md) · [Composition and forecast](docs/COMPOSITION-AND-FORECAST.md) · [Event triggers](docs/EVENT-TRIGGERS.md) |
 | Dispatch and execution | [RabbitMQ](docs/BROKER.md) · [HTTP dispatch](docs/HTTP-DISPATCH.md) · [Execution API](docs/EXECUTION-API.md) |
 | APIs | [REST API reference](docs/API-REFERENCE.md) · [OpenAPI JSON](docs/openapi.json) |
 | Operations | [Logging](docs/LOGGING.md) · [Performance testing](docs/PERFORMANCE-TESTING.md) · [Verification results](verification/RESULTS.md) |

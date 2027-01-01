@@ -48,7 +48,7 @@
     "method": "POST",
     "path": "/api/tenants/{tenant}/jobs",
     "summary": "Create job and schedule",
-    "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional. dispatchType defaults to MQ; HTTP uses http settings without groupId or handler. See HTTP dispatch guide. For EVENT, supply triggerType=EVENT and eventName instead of cron; omit misfire settings.",
+    "description": "Creates job and one schedule atomically. UNIX five-field cron; maxAttempts 1–10; catchUpLimit 1–1000; startPaused optional. dispatchType defaults to MQ; HTTP uses http settings without groupId or handler. See HTTP dispatch guide. For EVENT, supply triggerType=EVENT and eventName instead of cron; omit misfire settings. Optional deadline sets completion tracking for new executions.",
     "status": "201",
     "body": {
       "id": "report",
@@ -764,6 +764,53 @@
     "errors": [
       "400",
       "401",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Deadline alerts",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/jobs/{job}/deadline",
+    "summary": "Get deadline configuration",
+    "description": "Returns the job policy (null when disabled).",
+    "status": "200",
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Deadline alerts",
+    "method": "PUT",
+    "path": "/api/tenants/{tenant}/jobs/{job}/deadline",
+    "summary": "Set or clear deadline configuration",
+    "description": "Sets policy for future executions only; use {\"deadline\":null} to disable. Existing executions retain snapshots.",
+    "status": "200",
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ],
+    "body": {
+      "deadline": {
+        "reference": "SCHEDULED_TIME",
+        "intervalSeconds": 1800,
+        "alertType": "EMAIL",
+        "alertDestination": "operations@example.com"
+      }
+    }
+  },
+  {
+    "tag": "Deadline alerts",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/jobs/{job}/deadline-alerts",
+    "summary": "List deadline alerts",
+    "description": "Returns tenant/job-scoped breach history and notification delivery status.",
+    "status": "200",
+    "errors": [
+      "400",
       "404",
       "503"
     ]

@@ -1,6 +1,6 @@
 # REST API reference — Kalachakra Dispatch v0.23.0
 
-44 application REST operations. Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
+47 application REST operations on main (44 in released v0.23.0). Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
 
 ## Interactive API documentation (Swagger UI)
 
@@ -528,3 +528,30 @@ Excluded from scheduler OpenAPI. Secure independently.
 
 See [README](../README.md) for Swagger and OpenAPI URLs.
 
+
+## Deadline alerts (main, unreleased)
+
+Optional `deadline` in the create-job body uses the same policy as the PUT example.
+
+### Get deadline configuration
+
+```sh
+curl "$BASE/api/tenants/finance/jobs/report/deadline"
+```
+
+### Set or clear deadline configuration
+
+```sh
+curl -X PUT "$BASE/api/tenants/finance/jobs/report/deadline" -H 'Content-Type: application/json' \
+  -d '{"deadline":{"reference":"SCHEDULED_TIME","intervalSeconds":1800,"alertType":"EMAIL","alertDestination":"ops@example.com"}}'
+```
+
+Send `{"deadline":null}` to clear the policy for future executions only.
+
+### List deadline alerts
+
+```sh
+curl "$BASE/api/tenants/finance/jobs/report/deadline-alerts?limit=100"
+```
+
+History includes deadline, detection time, execution state and notification delivery status. The execution-history response includes `deadlineAt`, `deadlineStatus` and `completedAt` (epoch milliseconds; nullable timestamps). See [Deadline alerts](DEADLINE-ALERTS.md).
