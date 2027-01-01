@@ -1,6 +1,6 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
-  <parent><groupId>io.kalachakra.dispatch</groupId><artifactId>kalachakra-dispatch</artifactId><version>0.23.0</version></parent>
+  <parent><groupId>io.kalachakra.dispatch</groupId><artifactId>kalachakra-dispatch</artifactId><version>0.24.0</version></parent>
   <artifactId>scheduler-persistence</artifactId>
   <dependencies>
     <dependency><groupId>org.springframework</groupId><artifactId>spring-jdbc</artifactId></dependency>

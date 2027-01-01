@@ -2,7 +2,7 @@
 """Run after mvn clean verify: real deadline monitor and webhook publisher, no RabbitMQ or SMTP."""
 import os,json,time,socket,subprocess,urllib.request,threading,http.server,pathlib,tempfile
 root=pathlib.Path(__file__).resolve().parents[1]
-jar=root/'scheduler-app/target/scheduler-app-0.23.0.jar'
+jar=root/'scheduler-app/target/scheduler-app-0.24.0.jar'
 assert jar.exists(), 'Run mvn clean verify first'
 class AlertHandler(http.server.BaseHTTPRequestHandler):
     events=[]

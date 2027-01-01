@@ -1,6 +1,6 @@
 # Kalachakra Dispatch — Operational behaviour
 
-**Applies to v0.23.0.** This is an operator's scenario guide, describing the
+**Applies to v0.24.0.** This is an operator's scenario guide, describing the
 current scheduling policies, configuration and runtime behaviour rather than
 proposed capabilities. For the complete REST contract see
 [API-REFERENCE.md](API-REFERENCE.md), and for internal design see
@@ -360,7 +360,7 @@ and SENDING work as well as READY, rather than only immediately publishable rows
 | Calendar eligibility and revision assignment | BUSINESS_CALENDARS, CALENDAR_DATES, SCHEDULE_CALENDAR_MEMBERS |
 | Last seen | EXECUTORS |
 
-## Deadline alerts (main, unreleased)
+## Deadline alerts
 
 Optional per-execution completion deadlines may start at the scheduled time, persisted trigger time or first claim. Overdue executions are recorded once even if the monitor or notifier is down; a late terminal callback records the breach atomically. An alert does not alter job state or retries. Notification delivery has its own bounded retry and recovery. See [Deadline alerts](DEADLINE-ALERTS.md) for the detailed scenario table, configuration and migration.
 

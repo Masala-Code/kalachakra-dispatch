@@ -1,7 +1,7 @@
 # Security policy
 
 ## Supported versions
-The current development version is 0.23.0. This is a pre-1.0 project; no formal
+The current development version is 0.24.0. This is a pre-1.0 project; no formal
 security support SLA, certification or guarantee is provided.
 
 ## Reporting a vulnerability

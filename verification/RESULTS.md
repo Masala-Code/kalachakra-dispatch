@@ -49,7 +49,7 @@ full native database integration matrix.
 
 [GitHub Actions run](https://github.com/Masala-Code/kalachakra-dispatch/actions/runs/52788607318): all seven modules built; 81 JUnit tests passed, one native external-database test skipped. Six new tests cover fan-out to both dispatch modes, duplicate/concurrent receipt submission, tenant isolation, pause/calendar filtering, rollback and retry, manual triggering, forecast, trigger replacement, API auth/history and incremental migrations on H2 including dialect modes. Existing RabbitMQ and active-active smoke tests passed. Packaged HTTP-only smoke verified authenticated event invocation while the scheduler loop and MQ were disabled, with duplicate suppression. Swagger generated and checked all 44 API operations. Native PostgreSQL/Oracle migration execution and event throughput under load remain unverified.
 
-## Dependency maintenance validation — 2026-12-31 (unreleased)
+## Dependency maintenance validation — 2026-12-31 (included in v0.24.0)
 
 The six Dependabot changes were applied individually to the current v0.23.0 source; all isolated builds and smoke suites passed. The older Dependabot branch history was not merged wholesale.
 
@@ -62,7 +62,7 @@ The six Dependabot changes were applied individually to the current v0.23.0 sour
 
 [Combined validation](https://github.com/Masala-Code/kalachakra-dispatch/actions/runs/52901603011): all seven modules built; 82 JUnit tests passed, one external-database test skipped, zero failures/errors. Excel import/export and invalid-workbook regression tests, JDBC driver discovery, all 44 API operations, real RabbitMQ dispatch, active-active scheduling and HTTP/event smoke tests passed. The published v0.23.0 tag and binaries are unchanged. Native Oracle database connectivity and migration execution were not exercised by the driver-discovery test. The release publication workflow was not invoked.
 
-## Deadline alerts source validation — 2027-01-01 (unreleased)
+## v0.24.0 — Deadline alerts source validation — 2027-01-01
 
 - Compiled all seven modules from current source with Java 21. The full Maven invocation was blocked by the environment's dependency resolution; direct compilation/JUnit used dependencies from the prior executable plus the required test/mail libraries. This does not replace CI against the pinned Maven dependency graph.
 - 94 JUnit tests passed, three environment-dependent tests skipped (including live RabbitMQ/external DB), zero failures. Coverage includes H2 fresh and incremental DDL (including dialect simulation), active-active deadline acquisition, late completion, retries, snapshot isolation, direct HTTP/event execution, tenant-scoped APIs, email template, webhook allowlist and alert recovery.

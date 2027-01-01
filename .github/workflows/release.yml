@@ -34,7 +34,7 @@ jobs:
           mkdir -p release-assets
           cp "scheduler-app/target/scheduler-app-$version.jar" release-assets/
           cp "tenant-executor/target/tenant-executor-$version-exec.jar" release-assets/
-          tar -czf "release-assets/kalachakra-db-$version.tar.gz" -C scheduler-persistence/src/main/resources db -C "$GITHUB_WORKSPACE" docs/HTTP-DISPATCH.md docs/EVENT-TRIGGERS.md
+          tar -czf "release-assets/kalachakra-db-$version.tar.gz" -C scheduler-persistence/src/main/resources db -C "$GITHUB_WORKSPACE" docs/HTTP-DISPATCH.md docs/EVENT-TRIGGERS.md docs/DEADLINE-ALERTS.md
           (cd release-assets && sha256sum *.jar *.tar.gz > SHA256SUMS.txt)
           python3 - "$version" <<'PY'
           from pathlib import Path

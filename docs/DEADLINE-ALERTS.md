@@ -1,4 +1,4 @@
-# Deadline alerts (main — unreleased)
+# Deadline alerts (v0.24.0)
 
 A job owner defines when an execution should finish. Deadline monitoring and
 notifications do not change the schedule, dispatch, execution result or tenant retries.
@@ -129,7 +129,7 @@ controls; credentials and job payloads are excluded from messages and logs.
 
 ## Database upgrade
 
-Main has 15 tables. Use consolidated DDL on a fresh installation. For a database
+v0.24.0 has 15 tables. Use consolidated DDL on a fresh installation. For a database
 already on v0.23.0, **back up, stop all server/executor instances, and apply the
 matching script once** before starting the new binaries. Older schemas require HTTP
 and event migrations first. Existing jobs and executions retain their state with

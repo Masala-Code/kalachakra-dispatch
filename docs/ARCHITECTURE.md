@@ -1,4 +1,4 @@
-# Kalachakra Dispatch — architecture and key module design (v0.23.0)
+# Kalachakra Dispatch — architecture and key module design (v0.24.0)
 
 ## 1. Purpose and scope
 
@@ -425,7 +425,7 @@ certification. Local single-node RabbitMQ tests and executable smoke passed; liv
 Management REST and Swagger must be restricted to authorized operators; tenant
 bearer tokens protect callback endpoints, not management endpoints.
 
-## Deadline alert runtime (main, unreleased)
+## Deadline alert runtime
 
 The job policy is snapshotted on execution creation. The indexed deadline monitor acquires only due execution rows using a conditional update; it persists the breach and alert together. Terminal completion resolves the deadline in the same execution transaction, including late completions when the monitor is offline. The independent alert publisher claims alert rows with expiring tokens, sends email or HTTP outside the transaction and records accepted delivery or a bounded retry. The notification outbox does not modify job execution state. See [Deadline alerts](DEADLINE-ALERTS.md).
 

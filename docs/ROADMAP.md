@@ -40,11 +40,11 @@ return to an earlier stage if its design or scope needs reassessment.
 
 ## Delivered capabilities
 
-The following capabilities have been delivered. Items marked release pending are available on main but not yet in the published release (v0.23.0).
+The following capabilities have been delivered through v0.24.0.
 
 | Capability | Status | Highlights |
 |---|---|---|
-| Deadline Alerts Implementation and Tracking | Delivered | Per-job completion deadlines, active-active monitoring, durable breach audit and email/webhook notifications. [Validated](../verification/RESULTS.md); release pending. |
+| Deadline Alerts Implementation and Tracking | Delivered | v0.24.0: per-job completion deadlines, active-active monitoring, durable breach audit and email/webhook notifications. [Validated](../verification/RESULTS.md). |
 | Multi-transport dispatch (MQ or HTTP) | Delivered | v0.23.0: direct HTTP invocation and durable outcome tracking; MQ remains the default. |
 | Event-driven scheduling | Delivered | v0.23.0: tenant-authenticated named notifications, durable receipts, duplicate prevention and MQ/HTTP dispatch. |
 | UNIX Cron Styled scheduling | Delivered | Five-field cron validation, next execution calculation, time zones and daylight saving handling. |

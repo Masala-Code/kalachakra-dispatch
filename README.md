@@ -3,7 +3,7 @@
   <img alt="Kalachakra Dispatch — Wheel of Time" src="assets/kalachakra-logo.png" width="390">
 </picture>
 
-# Kalachakra Dispatch 0.23.0
+# Kalachakra Dispatch 0.24.0
 
 [![Java CI](https://github.com/Masala-Code/kalachakra-dispatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Masala-Code/kalachakra-dispatch/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
@@ -26,7 +26,7 @@ For security vulnerability reporting, please follow the [security policy](SECURI
 [Enterprise use cases](docs/ENTERPRISE_USE_CASES.md) ·
 [Cyber hygiene](docs/CYBER_HYGIENE.md) ·
 [Roadmap](docs/ROADMAP.md) ·
-[Download v0.23.0](https://github.com/Masala-Code/kalachakra-dispatch/releases/tag/v0.23.0)
+[Download v0.24.0](https://github.com/Masala-Code/kalachakra-dispatch/releases/tag/v0.24.0)
 
 ## How Kalachakra differs
 
@@ -86,7 +86,7 @@ Kalachakra is not affiliated with or endorsed by them.
 | Forecasting | Read-only single-job or tenant forecast; fixed-delay and event-specific limits |
 | Dispatch | Transactional outbox, confirmed at-least-once MQ publishing to tenant/group queues or direct HTTP dispatch |
 | Execution tracking | Fenced claims, attempts, outcomes, retry history and executor heartbeats |
-| Deadline alerts (main, unreleased) | Optional per-job completion deadlines; email or webhook notifications |
+| Deadline alerts | Optional per-job completion deadlines; email or webhook notifications |
 | Events | Tenant-authenticated named events, durable receipts and duplicate-event prevention |
 
 See [operational behaviour](docs/OPERATIONAL-BEHAVIOUR.md) for detailed
@@ -135,18 +135,14 @@ versions, build requirements and configuration.
 - **First time?** Follow the [five-minute quick start](docs/QUICKSTART.md).
   No external database or RabbitMQ is needed for the local demo.
 - **From source:** With JDK 21 and Maven 3.9+, run `mvn clean verify`.
-  Start the server with `java -jar scheduler-app/target/scheduler-app-0.23.0.jar`.
+  Start the server with `java -jar scheduler-app/target/scheduler-app-0.24.0.jar`.
 - **Interactive API:** Open [Swagger UI](http://localhost:8080/swagger-ui.html)
   after starting the server. The [API reference](docs/API-REFERENCE.md)
-  includes all 47 REST operations and examples on main (44 in the v0.23.0 release).
+  includes all 47 REST operations and examples.
 - **Deployment:** See [installation and deployment](docs/DEPLOYMENT.md) for
   PostgreSQL/Oracle scripts, RabbitMQ, HTTP dispatch and independent roles.
 
-**Release v0.23.0:** Direct HTTP dispatch and event-driven scheduling.
-Existing v0.22.0 databases need the applicable
-[HTTP](docs/HTTP-DISPATCH.md#existing-installations) and
-[event](docs/EVENT-TRIGGERS.md#data-model-and-upgrade) schema upgrades;
-fresh installations use the standalone schema. Main additionally requires the [deadline migration](docs/DEADLINE-ALERTS.md#database-upgrade) for existing v0.23.0 databases. See the [changelog](CHANGELOG.md).
+**Release v0.24.0:** Deadline alerts and tracking, with optional email and webhook notifications. For an existing v0.23.0 database, apply the [deadline migration](docs/DEADLINE-ALERTS.md#database-upgrade) once. Older schemas require the applicable [HTTP](docs/HTTP-DISPATCH.md#existing-installations) and [event](docs/EVENT-TRIGGERS.md#data-model-and-upgrade) migrations first. Fresh installations use the standalone schema. See the [changelog](CHANGELOG.md).
 
 ## Documentation
 
@@ -179,7 +175,7 @@ Kalachakra is actively evolving with a continued focus on simplicity, reliabilit
 operational resilience and enterprise readiness.
 
 The [development roadmap](docs/ROADMAP.md) tracks upcoming capabilities, including
-dependency-aware job scheduling, a web-based management console, deadline alerts and tracking
+dependency-aware job scheduling, a web-based management console,
 and further performance and resilience validation.
 
 ### Stay connected

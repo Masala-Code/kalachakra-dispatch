@@ -3,7 +3,7 @@
 import json, os, pathlib, socket, subprocess, tempfile, time, urllib.request
 
 root=pathlib.Path(__file__).resolve().parents[1]
-jar=root/"scheduler-app/target/scheduler-app-0.23.0.jar"
+jar=root/"scheduler-app/target/scheduler-app-0.24.0.jar"
 with socket.socket() as s:
     s.bind(("127.0.0.1",0))
     port=s.getsockname()[1]

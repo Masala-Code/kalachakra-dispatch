@@ -1,4 +1,4 @@
-# RabbitMQ integration — 0.23.0
+# RabbitMQ integration — 0.24.0
 
 Kalachakra is a scheduler and dispatcher, not a centralized job execution engine.
 Spring AMQP provides confirmed publishing and push-based consumption. The

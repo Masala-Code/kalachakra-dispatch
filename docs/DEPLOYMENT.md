@@ -15,8 +15,8 @@ API integration tests use an isolated H2 test profile independently of productio
 PostgreSQL/Oracle datasource settings. Set runtime database properties via the
 configuration environment variables below; the JDBC driver is inferred from the URL.
 
-The server executable is scheduler-app/target/scheduler-app-0.23.0.jar.
-The optional worker executable is tenant-executor/target/tenant-executor-0.23.0-exec.jar.
+The server executable is scheduler-app/target/scheduler-app-0.24.0.jar.
+The optional worker executable is tenant-executor/target/tenant-executor-0.24.0-exec.jar.
 The worker has no database module or JDBC driver dependencies.
 
 ## Technology stack
@@ -43,7 +43,7 @@ unless explicitly pinned. See the module POMs for dependency definitions.
 After building:
 
 ```sh
-java -jar scheduler-app/target/scheduler-app-0.23.0.jar
+java -jar scheduler-app/target/scheduler-app-0.24.0.jar
 ```
 
 Binds to localhost; H2 at `./data/kalachakra` by default. Scheduler enabled,
@@ -77,7 +77,7 @@ kalachakra:
   executor-tokens:
     finance: "${FINANCE_EXECUTOR_TOKEN}"
 YAML
-java -jar scheduler-app/target/scheduler-app-0.23.0.jar \
+java -jar scheduler-app/target/scheduler-app-0.24.0.jar \
   --spring.config.additional-location=file:./executor-api.yml
 ```
 
@@ -93,7 +93,7 @@ export AMQP_URI="amqp://guest:guest@localhost:5672/%2F"
 export RABBIT_QUORUM=true
 export EXECUTOR_SLOTS=2
 export EXECUTOR_RETRY_DELAY_SECONDS=5
-java -jar tenant-executor/target/tenant-executor-0.23.0-exec.jar
+java -jar tenant-executor/target/tenant-executor-0.24.0-exec.jar
 ```
 
 The local guest broker is for development only. Set classic queues with
@@ -164,7 +164,7 @@ Run the following commands from the repository root.
 
 All 15 tables, columns, primary keys, foreign keys, unique indexes and other indexes
 are defined directly in the initial schema. No migration statements or seed data
-updates are needed for fresh installations. Back up existing databases and stop all instances before migrations. Existing original 0.22.0 databases require the [HTTP schema upgrade](HTTP-DISPATCH.md#existing-installations), then the [event schema upgrade](EVENT-TRIGGERS.md#data-model-and-upgrade). HTTP-enabled installations require the event upgrade if not already applied. When building main, also apply the [deadline migration](DEADLINE-ALERTS.md#database-upgrade) after the event migration. H2 uses the complete same standalone SQL resource through
+updates are needed for fresh installations. Back up existing databases and stop all instances before migrations. Existing original 0.22.0 databases require the [HTTP schema upgrade](HTTP-DISPATCH.md#existing-installations), then the [event schema upgrade](EVENT-TRIGGERS.md#data-model-and-upgrade). HTTP-enabled installations require the event upgrade if not already applied. For v0.24.0, also apply the [deadline migration](DEADLINE-ALERTS.md#database-upgrade) after the event migration. H2 uses the complete same standalone SQL resource through
 `JdbcStore.initialize()`; it may initialize an already-created matching schema without
 changing it. PostgreSQL and Oracle scripts are intended to be run once on an empty
 dedicated schema.

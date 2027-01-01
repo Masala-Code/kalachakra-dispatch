@@ -77,7 +77,7 @@ The event is a notification only. Job payload, retry and dispatch settings are u
 
 A fourteenth table, event_receipts, holds the receipt and counts. schedules.event_name indexes event matches; EVENT is encoded in schedule settings with next_fire set to the existing NEVER sentinel. The fires.event_receipt_id foreign key links event fires to their receipt. Ordinary scheduled or manual fires have a null receipt reference.
 
-Fresh PostgreSQL, Oracle and H2 scripts remain complete CREATE scripts. Existing deployments must stop all instances/executors and back up before applying migrations. If still on the original MQ-only v0.22.0 schema, apply [HTTP upgrade](HTTP-DISPATCH.md#existing-installations) first, then the following event upgrade exactly once. Already HTTP-enabled schema: apply only event upgrade.
+Fresh PostgreSQL, Oracle and H2 scripts remain complete CREATE scripts. Existing deployments must stop all instances/executors and back up before applying migrations. If still on the original MQ-only v0.22.0 schema, apply [HTTP upgrade](HTTP-DISPATCH.md#existing-installations) first, then the following event upgrade exactly once. Already HTTP-enabled schema: apply the event upgrade if not already applied. For v0.24.0, also apply the [deadline migration](DEADLINE-ALERTS.md#database-upgrade) after the event upgrade.
 
 - [PostgreSQL](../scheduler-persistence/src/main/resources/db/upgrade-event/postgresql.sql)
 - [Oracle](../scheduler-persistence/src/main/resources/db/upgrade-event/oracle.sql)

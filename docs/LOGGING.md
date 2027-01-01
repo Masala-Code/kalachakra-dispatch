@@ -1,4 +1,4 @@
-# Operational logging — Kalachakra Dispatch 0.23.0
+# Operational logging — Kalachakra Dispatch 0.24.0
 
 ## Assessment and design
 
@@ -83,7 +83,7 @@ default, suitable for systemd, containers and centralized collectors.
 Scheduler:
 ```sh
 export KALACHAKRA_LOG_LEVEL=DEBUG
-java -jar scheduler-app/target/scheduler-app-0.23.0.jar
+java -jar scheduler-app/target/scheduler-app-0.24.0.jar
 ```
 
 Or configure only one package using Spring Boot in external YAML:
@@ -102,7 +102,7 @@ Reference executor:
 ```sh
 export KALACHAKRA_LOG_LEVEL=DEBUG
 # Supply all normal executor settings first.
-java -jar tenant-executor/target/tenant-executor-0.23.0-exec.jar
+java -jar tenant-executor/target/tenant-executor-0.24.0-exec.jar
 ```
 
 The executor's bundled `logback.xml` controls console logging, with UTC

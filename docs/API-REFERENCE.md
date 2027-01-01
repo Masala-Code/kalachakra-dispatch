@@ -1,6 +1,6 @@
-# REST API reference — Kalachakra Dispatch v0.23.0
+# REST API reference — Kalachakra Dispatch v0.24.0
 
-47 application REST operations on main (44 in released v0.23.0). Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
+47 application REST operations. Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
 
 ## Interactive API documentation (Swagger UI)
 
@@ -529,7 +529,7 @@ Excluded from scheduler OpenAPI. Secure independently.
 See [README](../README.md) for Swagger and OpenAPI URLs.
 
 
-## Deadline alerts (main, unreleased)
+## Deadline alerts
 
 Optional `deadline` in the create-job body uses the same policy as the PUT example.
 
