@@ -36,7 +36,7 @@ Kalachakra combines focused scheduling, a transactional outbox and tenant-owned
 execution. It is a scheduling and dispatch service, not a workflow or business
 execution engine.
 
-![Operating model: management API, scheduler, transactional outbox, MQ publisher or HTTP dispatcher and tenant-owned execution](assets/architecture-overview.png)
+![Operating model: management API, scheduler, transactional outbox, MQ publisher or HTTP dispatcher, tenant-owned execution, optional deadline monitor and email/webhook alert delivery](assets/architecture-overview.png)
 
 - **Transactional outbox:** Scheduling and dispatch intent are committed atomically.
   A broker outage does not prevent recording due occurrences while the database is

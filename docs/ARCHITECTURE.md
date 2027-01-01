@@ -10,7 +10,8 @@ multiple immutable business-calendar revisions.
 
 Core responsibilities: validation, next-fire calculation, persistent job and
 schedule, concurrent acquisition, misfire recovery, pause/resume/adhoc execution,
-outbox publishing, timezone/DST correctness, audit and optional overlap controls.
+outbox publishing, timezone/DST correctness, audit, optional overlap controls and
+optional execution deadline monitoring and notifications.
 
 ## 2. High-level architecture (logical)
 
@@ -23,20 +24,34 @@ outbox publishing, timezone/DST correctness, audit and optional overlap controls
 ![Enterprise deployment architecture](../assets/deployment-architecture.png)
 
 Dashed paths denote authenticated tenant execution callbacks, not direct
-database access. Solid paths depict configuration, acquisition and dispatch.
+database access. Solid paths depict configuration, acquisition, dispatch and
+notification delivery. Amber identifies optional deadline roles and outbound
+notifications, independently coordinated through the shared database.
 
 ### Security and trust boundaries
 
 ![Security and trust boundaries](../assets/security-architecture.png)
 
-These are logical boundaries, not automatic network segregation. See
-[Cyber hygiene](CYBER_HYGIENE.md) for required deployment controls.
+These are logical boundaries, not automatic network segregation. Configure SMTP
+relay and recipient policies, approved webhook origins, scoped credentials, TLS
+and outbound egress controls. Notifications exclude job payloads and execution
+claim tokens. See [Cyber hygiene](CYBER_HYGIENE.md) and
+[Deadline alerts](DEADLINE-ALERTS.md) for deployment controls.
 
 ### Direct HTTP dispatch
 
 Each job selects MQ (default) or HTTP. Schedule acquisition and atomic fire/execution/outbox creation remain unchanged. The HTTP dispatcher claims only HTTP outbox records containing snapshotted invocation settings, calls the approved endpoint outside the database transaction, and records a fenced outcome and attempt. Its bounded worker pool runs independently of the scheduler and MQ publisher. HTTP-only deployments need no RabbitMQ or reference executor. A 202 response can await a tenant-authenticated completion callback. See [HTTP-DISPATCH.md](HTTP-DISPATCH.md) for the full outcome and retry contract.
 
-### Logical flow (MQ and HTTP paths)
+### Deadline monitoring and notification
+
+A job owner defines an optional completion deadline via the management API.
+The execution snapshots its deadline policy; the indexed monitor evaluates due
+rows and records breaches durably. The independent alert publisher claims those
+records and sends email or webhook notifications, with bounded retries and delivery
+audit. Both optional roles use the existing database; no RabbitMQ or separate
+coordinator is required for alerts. See [Deadline alerts](DEADLINE-ALERTS.md).
+
+### Logical flow (MQ, HTTP and deadline paths)
 
 ```mermaid
 flowchart LR
@@ -59,11 +74,17 @@ flowchart LR
   W2 --> X
   M -. Optional completion callback .-> X
   X --> DB
+  DB <-->|Due deadlines / breach audit| DM[Deadline monitor - optional]
+  DB <-->|Claim / delivery outcome| AP[Alert publisher - optional]
+  AP --> SMTP[SMTP relay]
+  AP --> WH[Approved webhook]
 ```
 
-- REST application, scheduler, MQ publisher and HTTP dispatcher are configurable roles of one
-  executable server JAR. Each role can run on separate VMs; API-only sets all three
-  runtime flags false. HTTP dispatch has its own independently deployable role.
+- REST application, scheduler, MQ publisher, HTTP dispatcher, deadline monitor
+  and alert publisher are configurable roles of one executable server JAR. Each
+  runtime role can run on separate VMs; API-only disables all five runtime flags.
+  Deadline monitoring and alert publishing are independently enabled and use the
+  same database. SMTP is required only for email delivery.
 - All server nodes sharing one scheduler database see the same schedules and
   execution ledger. No separate coordinator, election service or cluster-wide lock.
 - A tenant/group routes to `kalachakra.<tenant>.<group>`; queues contain execution
@@ -96,9 +117,9 @@ Production dependencies are shown; test-only dependencies omitted.
 | Module | Principal types | Responsibility |
 |---|---|---|
 | scheduler-core | Schedule, Fire, MisfireAudit, ScheduleSettings, CalendarInput, BusinessCalendar, SingleBusinessCalendar, CompositeBusinessCalendar, CalendarComposition, CronEngine, Scheduler, ScheduleRepository | Pure-Java domain, calculation, policy and repository contract; no Spring, RabbitMQ, POI or JDBC store |
-| scheduler-persistence | JdbcStore, PlatformStore | Spring JDBC, SQL, database clock, CAS, transactions, route metadata, execution attempts, outbox and schema |
-| scheduler-runtime | SchedulerCycle, OutboxPublisher, HttpDispatcher | One scheduling/publishing/HTTP dispatch pass independent of Spring lifecycle |
-| scheduler-app | PlatformApplication, PlatformConfiguration, ManagementApi, CalendarApi, ExecutionApi, EventApi, CalendarFiles, SchedulerLifecycle, OutboxPublisherLifecycle, HttpDispatcherLifecycle, RuntimeTask, SchedulerMetrics, OpenApiConfiguration | Configuration and startup, REST, file import/export, periodic threads, metrics and Swagger |
+| scheduler-persistence | JdbcStore, PlatformStore, DeadlineStore | Spring JDBC, SQL, database clock, CAS, transactions, route metadata, execution attempts, outbox, deadlines, alert delivery and schema |
+| scheduler-runtime | SchedulerCycle, OutboxPublisher, HttpDispatcher, DeadlineMonitor, AlertPublisher, AlertNotifier | Scheduling, dispatch, deadline evaluation and alert publishing passes independent of Spring lifecycle |
+| scheduler-app | PlatformApplication, PlatformConfiguration, ManagementApi, CalendarApi, ExecutionApi, EventApi, CalendarFiles, SchedulerLifecycle, OutboxPublisherLifecycle, HttpDispatcherLifecycle, DeadlineMonitorLifecycle, AlertPublisherLifecycle, EmailNotifier, WebhookNotifier, RuntimeTask, SchedulerMetrics, OpenApiConfiguration | Configuration and startup, REST, notification adapters, file import/export, periodic threads, metrics and Swagger |
 | dispatch-http | HttpTransport | Bounded Java HTTP client, tenant origin allowlist and scoped bearer credentials |
 | dispatch-transport | Broker, RabbitBroker, ExecutionGateway | Spring AMQP adapter, durable per-group topology, cached channels, confirmed publication, push listeners and tenant callback contract |
 | tenant-executor | ExecutorRuntime, Worker, HttpExecutionGateway, JobHandler, CommandJobHandler | Independent worker lifecycle, local execution, claim and renewal, acknowledgment and retry |
@@ -116,8 +137,8 @@ All packages use `io.kalachakra.dispatch`.
 |---|---|
 | scheduler-core | domain, domain.calendar, cron, engine, repository |
 | scheduler-persistence | persistence, persistence.jdbc |
-| scheduler-runtime | runtime.scheduling, runtime.publishing |
-| scheduler-app | app.api, app.calendar, app.config, app.lifecycle, app.metrics |
+| scheduler-runtime | runtime.scheduling, runtime.publishing, runtime.deadline |
+| scheduler-app | app.api, app.calendar, app.config, app.lifecycle, app.metrics, app.deadline |
 | dispatch-transport | transport |
 | dispatch-http | http |
 | tenant-executor | executor |
