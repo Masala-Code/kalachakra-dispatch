@@ -3,13 +3,13 @@
   <img alt="Kalachakra Dispatch — Wheel of Time" src="assets/kalachakra-logo.png" width="390">
 </picture>
 
-# Kalachakra Dispatch 0.24.0
+# Kalachakra Dispatch — Open Source Distributed Job Scheduler
 
 [![Java CI](https://github.com/Masala-Code/kalachakra-dispatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Masala-Code/kalachakra-dispatch/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/projects/jdk/21/)
 
-**Simple scheduling. Reliable dispatch.** A UNIX Cron Styled, multi-tenant distributed scheduler with durable MQ or direct HTTP dispatch. On-premises or cloud-neutral deployment; no Quartz, DAGs, workflows, or multi-trigger jobs.
+**Simple scheduling. Reliable dispatch.** Kalachakra Dispatch is an open-source distributed job scheduler built in Java, with UNIX Cron Styled scheduling, durable MQ or direct HTTP dispatch, multi-tenancy and deadline alerts. Deploy on-premises or in the cloud using PostgreSQL or Oracle. No Quartz, DAGs, workflows or multi-trigger jobs.
 
 **Why Kalachakra?** Kalachakra (कालचक्र) means **“wheel of time”** in Sanskrit. The name reflects the recurring rhythm of cron schedules and the separation of scheduling from execution: *You define time. Kalachakra takes care of dispatch. Tenants execute.*
 
@@ -22,6 +22,7 @@ Feedback, suggestions, enterprise adoption enquiries and technical discussions a
 For security vulnerability reporting, please follow the [security policy](SECURITY.md).
 
 **[Get started in 5 minutes](docs/QUICKSTART.md)** ·
+[Product website](https://masala-code.github.io/kalachakra-dispatch/) ·
 [Architecture](docs/ARCHITECTURE.md) ·
 [Enterprise use cases](docs/ENTERPRISE_USE_CASES.md) ·
 [Cyber hygiene](docs/CYBER_HYGIENE.md) ·

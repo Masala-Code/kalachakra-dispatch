@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" role="img" aria-labelledby="title desc">
+<title id="title">Kalachakra Dispatch | Operating model</title>
+<desc id="desc">Shared database coordinates scheduling, MQ and HTTP dispatch, independent deadline monitoring and alert notifications. Tenant execution callbacks use the execution API.</desc>
+<defs>
+<marker id="blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#607c9b"/></marker>
+<marker id="green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#187765"/></marker>
+<marker id="amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#bf8734"/></marker>
+</defs>
+<rect x="0" y="0" width="1200" height="740" rx="16" fill="#f8fafc"/>
+<text x="600" y="35" font-family="DejaVu Sans,Arial,sans-serif" font-size="25" font-weight="700" fill="#102447" text-anchor="middle">Kalachakra Dispatch | Operating model</text>
+<rect x="395" y="52" width="410" height="50" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="600.0" y="83.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Job owner / administrator</text>
+<rect x="24" y="123" width="1152" height="307" rx="14" fill="#eef4fc" stroke="#afc4e0"/>
+<text x="42" y="146" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="700" fill="#315e92" text-anchor="start">KALACHAKRA PLATFORM</text>
+<rect x="44" y="161" width="328" height="54" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="208.0" y="188.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Scheduler instances</text>
+<text x="208.0" y="206.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Schedule evaluation &amp; atomic firing</text>
+<rect x="436" y="161" width="328" height="54" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="600.0" y="188.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Management REST API</text>
+<text x="600.0" y="206.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Job, calendar &amp; deadline definition</text>
+<rect x="828" y="161" width="328" height="54" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="992.0" y="188.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Execution API</text>
+<text x="992.0" y="206.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Authenticated callbacks</text>
+<path d="M600 102V161" fill="none" stroke="#607c9b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+<path d="M208 215V242" fill="none" stroke="#607c9b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+<path d="M600 215V242" fill="none" stroke="#607c9b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+<path d="M992 215V242" fill="none" stroke="#607c9b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+<rect x="66" y="242" width="1068" height="55" rx="9" fill="#dce9f8" stroke="#91acd0"/>
+<text x="600.0" y="269.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Shared relational database</text>
+<text x="600.0" y="287.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Schedules · fires · execution ledger · outbox · deadline alerts</text>
+<rect x="39" y="317" width="716" height="101" rx="9" fill="#ffffff" stroke="#b7cbe3"/>
+<text x="53" y="338" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="700" fill="#315e92" text-anchor="start">JOB DISPATCH</text>
+<rect x="772" y="317" width="388" height="101" rx="9" fill="#fff8e8" stroke="#dfbc7c"/>
+<text x="785" y="338" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="700" fill="#96631c" text-anchor="start">DEADLINE MONITORING &amp; ALERTS</text>
+<text x="1146" y="338" font-family="DejaVu Sans,Arial,sans-serif" font-size="11" font-weight="600" fill="#96631c" text-anchor="end">Optional</text>
+<rect x="52" y="351" width="329" height="54" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="216.5" y="378.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">MQ outbox publisher</text>
+<text x="216.5" y="396.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Claims MQ outbox events</text>
+<rect x="410" y="351" width="329" height="54" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="574.5" y="378.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">HTTP dispatcher</text>
+<text x="574.5" y="396.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Claims HTTP outbox events</text>
+<rect x="785" y="351" width="177" height="54" rx="9" fill="white" stroke="#dfbc7c"/>
+<text x="873.5" y="378.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Deadline Monitor</text>
+<text x="873.5" y="396.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Indexed due rows</text>
+<rect x="970" y="351" width="177" height="54" rx="9" fill="white" stroke="#dfbc7c"/>
+<text x="1058.5" y="378.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Alert Publisher</text>
+<text x="1058.5" y="396.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Leased delivery</text>
+<path d="M216.5 297V351" fill="none" stroke="#607c9b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-start="url(#blue)" marker-end="url(#blue)"/>
+<path d="M574.5 297V351" fill="none" stroke="#607c9b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-start="url(#blue)" marker-end="url(#blue)"/>
+<path d="M799 297V306H764V378H785" fill="none" stroke="#bf8734" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-start="url(#amber)" marker-end="url(#amber)"/>
+<path d="M1120 297V306H1168V378H1147" fill="none" stroke="#bf8734" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-start="url(#amber)" marker-end="url(#amber)"/>
+<rect x="39" y="453" width="342" height="97" rx="11" fill="#fff1db" stroke="#e49a42"/>
+<text x="52" y="474" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="700" fill="#a45715" text-anchor="start">MQ TRANSPORT  ·  Optional</text>
+<rect x="52" y="487" width="316" height="49" rx="9" fill="#fffdf8" stroke="#e49a42"/>
+<text x="210.0" y="511.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">RabbitMQ</text>
+<text x="210.0" y="529.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Durable tenant/group queues</text>
+<path d="M216.5 405V442H355V487" fill="none" stroke="#607c9b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+<rect x="39" y="568" width="716" height="96" rx="11" fill="#e8f5f0" stroke="#97c5b9"/>
+<text x="410" y="590" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="700" fill="#187765" text-anchor="middle">TENANT-OWNED EXECUTION</text>
+<rect x="52" y="602" width="329" height="48" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="216.5" y="626.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Tenant executors</text>
+<text x="216.5" y="644.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Claim / renew / report</text>
+<path d="M216.5 536V602" fill="none" stroke="#607c9b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+<rect x="410" y="602" width="329" height="48" rx="9" fill="white" stroke="#a8bdd3"/>
+<text x="574.5" y="626.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Tenant microservices</text>
+<text x="574.5" y="644.0" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Optional completion callback</text>
+<path d="M574.5 405V602" fill="none" stroke="#607c9b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+<text x="589" y="502" font-family="DejaVu Sans,Arial,sans-serif" font-size="12" font-weight="600" fill="#187765" text-anchor="start">Direct HTTP(S)</text>
+<rect x="772" y="453" width="388" height="211" rx="11" fill="#fff8e8" stroke="#dfbc7c"/>
+<text x="785" y="474" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="700" fill="#96631c" text-anchor="start">ALERT DELIVERY  ·  Optional</text>
+<rect x="785" y="501" width="177" height="55" rx="9" fill="white" stroke="#dfbc7c"/>
+<text x="873.5" y="528.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">Email / SMTP</text>
+<text x="873.5" y="546.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">Standard email</text>
+<rect x="970" y="501" width="177" height="55" rx="9" fill="white" stroke="#dfbc7c"/>
+<text x="1058.5" y="528.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#102447" text-anchor="middle">HTTP webhook</text>
+<text x="1058.5" y="546.5" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#415a76" text-anchor="middle">POST breach event</text>
+<path d="M1058.5 405V487H873.5V501" fill="none" stroke="#bf8734" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#amber)"/>
+<path d="M1058.5 487V501" fill="none" stroke="#bf8734" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#amber)"/>
+<text x="966" y="577" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#96631c" text-anchor="middle">Job owner / Operations</text>
+<text x="966" y="595" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#96631c" text-anchor="middle">Breach notification · delivery audit &amp; retries</text>
+<text x="966" y="617" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" font-weight="600" fill="#96631c" text-anchor="middle">No broker required for alerts</text>
+<path d="M216.5 650V680" fill="none" stroke="#187765" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<path d="M574.5 650V680" fill="none" stroke="#187765" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<path d="M216.5 680H1185V188H1156" fill="none" stroke="#187765" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#green)" stroke-dasharray="7 5"/>
+<text x="600" y="707" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#187765" text-anchor="middle">Dashed: authenticated execution callbacks; no tenant database access.</text>
+<text x="600" y="726" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400" fill="#607c9b" text-anchor="middle">Optional deadline roles share the database; operators configure SMTP / webhook access.</text>
+</svg>
