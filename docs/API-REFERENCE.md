@@ -1,6 +1,6 @@
 # REST API reference — Kalachakra Dispatch v0.24.0
 
-47 application REST operations. Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
+50 application REST operations. Swagger provides the actual generated request and response schemas; the examples below show how to call every endpoint.
 
 ## Interactive API documentation (Swagger UI)
 
@@ -555,3 +555,7 @@ curl "$BASE/api/tenants/finance/jobs/report/deadline-alerts?limit=100"
 ```
 
 History includes deadline, detection time, execution state and notification delivery status. The execution-history response includes `deadlineAt`, `deadlineStatus` and `completedAt` (epoch milliseconds; nullable timestamps). See [Deadline alerts](DEADLINE-ALERTS.md).
+
+### Dependency-aware scheduling
+
+Configure or inspect a job with `PUT/GET /api/tenants/{tenant}/jobs/{job}/dependencies`. Inspect one occurrence via `GET /api/tenants/{tenant}/jobs/{job}/executions/{execution}/dependencies`. See [job dependencies](JOB-DEPENDENCIES.md) for request examples and semantics.

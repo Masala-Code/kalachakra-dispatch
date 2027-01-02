@@ -202,3 +202,5 @@ Protect logs, metrics, Swagger and management endpoints before remote exposure.
 
 See [operational behaviour](OPERATIONAL-BEHAVIOUR.md) for recovery and
 [verification results](../verification/RESULTS.md) for validation and limitations.
+
+For dependency-aware scheduling upgrades from v0.24.0, stop all nodes and apply the additive [dependency migration](JOB-DEPENDENCIES.md#upgrade). Restart all nodes on the upgraded code; the scheduler role also reconciles waiting occurrences.

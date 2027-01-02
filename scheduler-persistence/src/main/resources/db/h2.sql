@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   http_auth_ref VARCHAR(63),
   http_idempotent INTEGER,
   http_callback_seconds INTEGER,
+  dependency_wait_seconds INTEGER,
   deadline_reference VARCHAR(24),
   deadline_interval_seconds INTEGER,
   alert_type VARCHAR(8),
@@ -86,6 +87,9 @@ CREATE TABLE IF NOT EXISTS executions (
   http_auth_ref VARCHAR(63),
   http_idempotent INTEGER,
   http_callback_seconds INTEGER,
+  dependency_wait_seconds INTEGER,
+  dependency_timeout_at BIGINT,
+  dependency_check_at BIGINT,
   deadline_reference VARCHAR(24),
   deadline_interval_seconds INTEGER,
   alert_type VARCHAR(8),
@@ -206,3 +210,25 @@ CREATE TABLE IF NOT EXISTS deadline_alerts (
 );
 CREATE INDEX IF NOT EXISTS deadline_alert_due ON deadline_alerts(delivery_status,available_at,lease_until);
 CREATE INDEX IF NOT EXISTS deadline_alert_tenant ON deadline_alerts(tenant_id,job_id,detected_at);
+
+CREATE TABLE IF NOT EXISTS job_dependencies (
+  schedule_id VARCHAR(128) NOT NULL,
+  prerequisite_id VARCHAR(128) NOT NULL,
+  PRIMARY KEY(schedule_id,prerequisite_id),
+  FOREIGN KEY(schedule_id) REFERENCES jobs(schedule_id),
+  FOREIGN KEY(prerequisite_id) REFERENCES jobs(schedule_id),
+  CHECK (schedule_id<>prerequisite_id)
+);
+CREATE TABLE IF NOT EXISTS execution_dependencies (
+  execution_id VARCHAR(64) NOT NULL,
+  prerequisite_id VARCHAR(128) NOT NULL,
+  match_from BIGINT NOT NULL,
+  match_until BIGINT NOT NULL,
+  matched_execution_id VARCHAR(64),
+  PRIMARY KEY(execution_id,prerequisite_id),
+  FOREIGN KEY(execution_id) REFERENCES executions(id),
+  FOREIGN KEY(prerequisite_id) REFERENCES jobs(schedule_id),
+  FOREIGN KEY(matched_execution_id) REFERENCES executions(id),
+  CHECK (match_from<match_until)
+);
+CREATE INDEX IF NOT EXISTS exec_dep_due ON executions(status,dependency_check_at,id);

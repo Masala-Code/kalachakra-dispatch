@@ -3,6 +3,8 @@ package io.kalachakra.dispatch.app.api;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import io.kalachakra.dispatch.domain.Fire;
+import io.kalachakra.dispatch.domain.DependencyPolicy;
+import io.kalachakra.dispatch.persistence.DependencyStore;
 import io.kalachakra.dispatch.domain.DeadlinePolicy;
 import io.kalachakra.dispatch.persistence.DeadlineStore;
 import io.kalachakra.dispatch.domain.DispatchType;
@@ -143,6 +145,19 @@ public class ManagementApi {
     @GetMapping("/{tenant}/jobs/{job}/dispatch")
     public PlatformStore.DispatchConfiguration dispatch(@PathVariable("tenant") String tenant,@PathVariable("job") String job){
         return db.dispatchConfiguration(tenant,job).orElseThrow(NoSuchElementException::new);
+    }
+    @GetMapping("/{tenant}/jobs/{job}/dependencies")
+    public DependencyPolicy dependencies(@PathVariable("tenant") String tenant,@PathVariable("job") String job){
+        return db.dependencies.configuration(tenant,job);
+    }
+    @PutMapping("/{tenant}/jobs/{job}/dependencies")
+    public DependencyPolicy dependencies(@PathVariable("tenant") String tenant,@PathVariable("job") String job,@RequestBody DependencyPolicy req){
+        return db.dependencies.configure(tenant,job,req);
+    }
+    @GetMapping("/{tenant}/jobs/{job}/executions/{execution}/dependencies")
+    public DependencyStore.Evaluation executionDependencies(@PathVariable("tenant") String tenant,@PathVariable("job") String job,
+            @PathVariable("execution") String execution){
+        return db.dependencies.evaluation(tenant,job,execution);
     }
     @GetMapping("/{tenant}/jobs/{job}/deadline")
     public DeadlineStore.Configuration deadline(@PathVariable("tenant") String tenant,@PathVariable("job") String job){

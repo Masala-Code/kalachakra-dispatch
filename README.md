@@ -139,7 +139,7 @@ versions, build requirements and configuration.
   Start the server with `java -jar scheduler-app/target/scheduler-app-0.24.0.jar`.
 - **Interactive API:** Open [Swagger UI](http://localhost:8080/swagger-ui.html)
   after starting the server. The [API reference](docs/API-REFERENCE.md)
-  includes all 47 REST operations and examples.
+  includes all 50 REST operations and examples.
 - **Deployment:** See [installation and deployment](docs/DEPLOYMENT.md) for
   PostgreSQL/Oracle scripts, RabbitMQ, HTTP dispatch and independent roles.
 
@@ -151,7 +151,7 @@ versions, build requirements and configuration.
 |---|---|
 | Getting started | [Quick start](docs/QUICKSTART.md) · [Installation and deployment](docs/DEPLOYMENT.md) |
 | Architecture | [Architecture and data model](docs/ARCHITECTURE.md) · [Cyber hygiene](docs/CYBER_HYGIENE.md) · [Enterprise use cases](docs/ENTERPRISE_USE_CASES.md) |
-| Scheduling | [Operational behaviour](docs/OPERATIONAL-BEHAVIOUR.md) · [Deadline alerts](docs/DEADLINE-ALERTS.md) · [Business calendars](docs/CALENDARS.md) · [Composition and forecast](docs/COMPOSITION-AND-FORECAST.md) · [Event triggers](docs/EVENT-TRIGGERS.md) |
+| Scheduling | [Operational behaviour](docs/OPERATIONAL-BEHAVIOUR.md) · [Deadline alerts](docs/DEADLINE-ALERTS.md) · [Dependency-aware scheduling (in development)](docs/JOB-DEPENDENCIES.md) · [Business calendars](docs/CALENDARS.md) · [Composition and forecast](docs/COMPOSITION-AND-FORECAST.md) · [Event triggers](docs/EVENT-TRIGGERS.md) |
 | Dispatch and execution | [RabbitMQ](docs/BROKER.md) · [HTTP dispatch](docs/HTTP-DISPATCH.md) · [Execution API](docs/EXECUTION-API.md) |
 | APIs | [REST API reference](docs/API-REFERENCE.md) · [OpenAPI JSON](docs/openapi.json) |
 | Operations | [Logging](docs/LOGGING.md) · [Performance testing](docs/PERFORMANCE-TESTING.md) · [Verification results](verification/RESULTS.md) |

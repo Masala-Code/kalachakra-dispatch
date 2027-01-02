@@ -2836,6 +2836,186 @@
           }
         }
       }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/dependencies": {
+      "get": {
+        "tags": [
+          "Job dependencies"
+        ],
+        "summary": "Get job dependencies",
+        "description": "Returns tenant-local prerequisite job IDs and maximum wait seconds. Empty means independent.",
+        "operationId": "dependencies",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DependencyPolicy"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Job dependencies"
+        ],
+        "summary": "Replace job dependencies",
+        "description": "All prerequisites must succeed within the dependent occurrence local-date matching period and wait cutoff. Empty list with zero wait clears. Changes affect future occurrences; rejects cycles.",
+        "operationId": "dependencies_1",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DependencyPolicy"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "409": {
+            "description": "Duplicate, invalid reference or concurrent change"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DependencyPolicy"
+              },
+              "example": {
+                "prerequisiteJobIds": [
+                  "ledger",
+                  "reconciliation"
+                ],
+                "maxWaitSeconds": 3600
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenant}/jobs/{job}/executions/{execution}/dependencies": {
+      "get": {
+        "tags": [
+          "Job dependencies"
+        ],
+        "summary": "Inspect execution dependencies",
+        "description": "Returns frozen match bounds, timeout and matched prerequisite execution IDs for this occurrence.",
+        "operationId": "executionDependencies",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance"
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "report"
+          },
+          {
+            "name": "execution",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "12345678-1234-4abc-8abc-1234567890ab"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Evaluation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Resource not found or outside tenant"
+          },
+          "503": {
+            "description": "Database error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4087,6 +4267,61 @@
           "assignedJobs": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "DependencyPolicy": {
+        "type": "object",
+        "properties": {
+          "prerequisiteJobIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "maxWaitSeconds": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Requirement": {
+        "type": "object",
+        "properties": {
+          "prerequisiteJobId": {
+            "type": "string"
+          },
+          "matchFrom": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "matchUntil": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "matchedExecutionId": {
+            "type": "string"
+          }
+        }
+      },
+      "Evaluation": {
+        "type": "object",
+        "properties": {
+          "executionId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "timeoutAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Requirement"
+            }
           }
         }
       }

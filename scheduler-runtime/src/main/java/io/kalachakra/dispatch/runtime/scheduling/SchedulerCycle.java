@@ -15,7 +15,8 @@ public final class SchedulerCycle {
         long start=System.nanoTime();
         int reconciled=store.recoverFixedDelay();
         int fires=store.scheduler.tick(batch);
-        if(fires>0||reconciled>0)LOG.info("scheduler_cycle_completed fires={} fixedDelayReconciled={} elapsedMs={}",fires,reconciled,(System.nanoTime()-start)/1_000_000);
+        int resolved=store.dependencies.reconcile(batch);
+        if(fires>0||reconciled>0||resolved>0)LOG.info("scheduler_cycle_completed fires={} fixedDelayReconciled={} dependencyResolved={} elapsedMs={}",fires,reconciled,resolved,(System.nanoTime()-start)/1_000_000);
         return fires;
     }
 }

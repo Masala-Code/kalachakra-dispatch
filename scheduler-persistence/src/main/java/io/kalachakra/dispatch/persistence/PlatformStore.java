@@ -29,6 +29,7 @@ public final class PlatformStore {
     public final JdbcStore schedules;
     public final Scheduler scheduler;
     public final DeadlineStore deadlines;
+    public final DependencyStore dependencies;
 
     public PlatformStore(DataSource data,Duration grace) {
         jdbc = new JdbcTemplate(data);
@@ -37,6 +38,7 @@ public final class PlatformStore {
         schedules = new JdbcStore(jdbc,transactions,this::onFire);
         scheduler = new Scheduler(schedules,grace);
         deadlines = new DeadlineStore(jdbc,transactions,this::now);
+        dependencies = new DependencyStore(jdbc,transactions,this::now,deadlines);
     }
     public void initializeH2() { schedules.initialize(); }
     public record Group(String tenantId,String groupId,String queueName){}
@@ -197,20 +199,21 @@ public final class PlatformStore {
         int n=jdbc.update("""
             INSERT INTO executions(id,schedule_id,queue_name,handler,payload,max_attempts,status,attempts,lease_until,updated_at,
               dispatch_type,http_url,http_method,http_timeout_seconds,http_auth_ref,http_idempotent,http_callback_seconds,
-              deadline_reference,deadline_interval_seconds,alert_type,alert_destination,alert_auth_ref,deadline_at,deadline_status)
+              deadline_reference,deadline_interval_seconds,alert_type,alert_destination,alert_auth_ref,deadline_at,deadline_status,dependency_wait_seconds)
             SELECT ?,j.schedule_id,CASE WHEN j.dispatch_type='HTTP' THEN 'http.' || j.schedule_id ELSE g.queue_name END,
               j.handler,j.payload,j.max_attempts,?,0,0,?,j.dispatch_type,j.http_url,j.http_method,j.http_timeout_seconds,
               j.http_auth_ref,j.http_idempotent,j.http_callback_seconds,
               j.deadline_reference,j.deadline_interval_seconds,j.alert_type,j.alert_destination,j.alert_auth_ref,
               CASE j.deadline_reference WHEN 'SCHEDULED_TIME' THEN ?+j.deadline_interval_seconds*1000.0
                 WHEN 'TRIGGER_TIME' THEN ?+j.deadline_interval_seconds*1000.0 ELSE NULL END,
-              CASE WHEN j.deadline_reference IS NULL THEN 'DISABLED' WHEN j.deadline_reference='EXECUTION_START_TIME' THEN 'WAITING_START' ELSE 'PENDING' END
+              CASE WHEN j.deadline_reference IS NULL THEN 'DISABLED' WHEN j.deadline_reference='EXECUTION_START_TIME' THEN 'WAITING_START' ELSE 'PENDING' END,j.dependency_wait_seconds
             FROM jobs j LEFT JOIN execution_groups g ON g.tenant_id=j.tenant_id AND g.group_id=j.group_id
             WHERE j.schedule_id=?
             """,f.id(),f.kind()==Fire.Kind.HELD?"HELD":"PENDING",f.recordedAt().toEpochMilli(),f.scheduledAt().toEpochMilli(),f.recordedAt().toEpochMilli(),f.scheduleId());
         if(n!=1)throw new DataRetrievalFailureException("No execution route for schedule "+f.scheduleId());
+        boolean gated=dependencies.stage(f);
         jdbc.update("INSERT INTO event_outbox(id,queue_name,state,available_at,lease_until,attempts,dispatch_type) SELECT e.id,e.queue_name,?, ?,0,0,e.dispatch_type FROM executions e WHERE e.id=?",
-            f.kind()==Fire.Kind.HELD?"HELD":"READY",f.recordedAt().toEpochMilli(),f.id());
+            f.kind()==Fire.Kind.HELD?"HELD":gated?"BLOCKED":"READY",f.recordedAt().toEpochMilli(),f.id());
     }
     private Execution readExecution(ResultSet r,int rowNum) throws SQLException {
         return new Execution(r.getString("id"),r.getString("schedule_id"),r.getString("queue_name"),r.getString("handler"),r.getString("payload"),r.getInt("max_attempts"),r.getString("status"),r.getInt("attempts"),r.getString("claim_token"),r.getLong("lease_until"),r.getString("result"),DispatchType.valueOf(r.getString("dispatch_type")),readHttp(r),nullableLong(r,"deadline_at"),r.getString("deadline_status"),nullableLong(r,"completed_at"));
@@ -499,9 +502,11 @@ public final class PlatformStore {
             long now=now();
             if(jdbc.update("UPDATE executions SET status=?,result=?,updated_at=? WHERE id=? AND schedule_id=? AND status='HELD'",
                 release?"PENDING":"SKIPPED",release?"Recovery released":"Recovery dropped",now,executionId,scheduleId)!=1)return false;
+            boolean gated=release && jdbc.queryForObject("SELECT COUNT(*) FROM execution_dependencies WHERE execution_id=?",Integer.class,executionId)>0;
+            if(gated)dependencies.activate(executionId,now);
             if(!release)deadlines.finish(executionId,now,"SKIPPED");
             if(jdbc.update("UPDATE event_outbox SET state=?,available_at=? WHERE id=? AND state='HELD'",
-                release?"READY":"CANCELLED",now,executionId)!=1)throw new DataRetrievalFailureException("Held outbox missing");
+                release?(gated?"BLOCKED":"READY"):"CANCELLED",now,executionId)!=1)throw new DataRetrievalFailureException("Held outbox missing");
             jdbc.update("INSERT INTO misfire_audit(id,schedule_id,from_time,through_time,observed_at,action,fire_id) SELECT ?,schedule_id,scheduled_at,scheduled_at,?,?,id FROM fires WHERE id=?",
                 UUID.randomUUID().toString(),now,release?"RELEASED":"DROPPED",executionId);
             return true;

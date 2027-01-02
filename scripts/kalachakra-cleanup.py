@@ -156,6 +156,8 @@ END $cleanup$;
     @staticmethod
     def filters():
         return [
+            ("execution_dependencies", "execution_id IN (SELECT id FROM cleanup_executions)"),
+            ("deadline_alerts", "id IN (SELECT id FROM cleanup_executions)"),
             ("execution_attempts", "execution_id IN (SELECT id FROM cleanup_executions)"),
             ("event_outbox", "id IN (SELECT id FROM cleanup_executions)"),
             ("executions", "id IN (SELECT id FROM cleanup_executions)"),
@@ -163,6 +165,7 @@ END $cleanup$;
             ("fires", "schedule_id IN (SELECT id FROM cleanup_schedules)"),
             ("event_receipts", "tenant_id IN (SELECT id FROM cleanup_tenants)"),
             ("schedule_calendar_members", "schedule_id IN (SELECT id FROM cleanup_schedules)"),
+            ("job_dependencies", "schedule_id IN (SELECT id FROM cleanup_schedules)"),
             ("jobs", "schedule_id IN (SELECT id FROM cleanup_schedules)"),
             ("schedules", "id IN (SELECT id FROM cleanup_schedules)"),
             ("calendar_dates", "calendar_id IN (SELECT id FROM cleanup_calendars)"),

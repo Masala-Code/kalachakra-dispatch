@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix='kalachakra-deadline-') as work, open(pa
             time.sleep(.5)
         else:raise RuntimeError('Server not ready')
         spec=call('/v3/api-docs')
-        assert sum(m in ['get','post','put','delete','patch'] for p in spec['paths'].values() for m in p)==47
+        assert sum(m in ['get','post','put','delete','patch'] for p in spec['paths'].values() for m in p)==50
         call('/api/tenants','POST',{'id':'finance'})
         call('/api/tenants/finance/groups','POST',{'id':'batch'})
         job='/api/tenants/finance/jobs'
@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix='kalachakra-deadline-') as work, open(pa
         assert AlertHandler.events[0][0]=='deadline-'+id
         assert AlertHandler.events[0][1]['executionId']==id
         assert call(job+'/report/executions')[0]['status']=='PENDING'
-        print('PASS: real server lifecycle, 47 OpenAPI operations, pending execution breached, webhook accepted once, audit SENT')
+        print('PASS: real server lifecycle, 50 OpenAPI operations, pending execution breached, webhook accepted once, audit SENT')
     except Exception:
         log.seek(0);print(log.read()[-6000:]);raise
     finally:

@@ -814,5 +814,52 @@
       "404",
       "503"
     ]
+  },
+  {
+    "tag": "Job dependencies",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/jobs/{job}/dependencies",
+    "summary": "Get job dependencies",
+    "description": "Returns tenant-local prerequisite job IDs and maximum wait seconds. Empty means independent.",
+    "status": "200",
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
+  },
+  {
+    "tag": "Job dependencies",
+    "method": "PUT",
+    "path": "/api/tenants/{tenant}/jobs/{job}/dependencies",
+    "summary": "Replace job dependencies",
+    "description": "All prerequisites must succeed within the dependent occurrence local-date matching period and wait cutoff. Empty list with zero wait clears. Changes affect future occurrences; rejects cycles.",
+    "status": "200",
+    "body": {
+      "prerequisiteJobIds": [
+        "ledger",
+        "reconciliation"
+      ],
+      "maxWaitSeconds": 3600
+    },
+    "errors": [
+      "400",
+      "404",
+      "409",
+      "503"
+    ]
+  },
+  {
+    "tag": "Job dependencies",
+    "method": "GET",
+    "path": "/api/tenants/{tenant}/jobs/{job}/executions/{execution}/dependencies",
+    "summary": "Inspect execution dependencies",
+    "description": "Returns frozen match bounds, timeout and matched prerequisite execution IDs for this occurrence.",
+    "status": "200",
+    "errors": [
+      "400",
+      "404",
+      "503"
+    ]
   }
 ]

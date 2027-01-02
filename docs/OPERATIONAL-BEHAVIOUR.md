@@ -376,3 +376,7 @@ durable central execution retry timer, no automatic standby promotion,
 no global job priority or group concurrency limit, no complete per-occurrence
 audit for discarded ranges, and no resume-specific PAUSED_SKIPPED audit
 emission. Do not interpret these limitations as features.
+
+## Dependency-aware scheduling
+
+An occurrence with prerequisites waits durably in `WAITING_DEPENDENCY`; its outbox is `BLOCKED`. On all qualifying successes it becomes `PENDING` and the existing outbox becomes `READY`. If the wait cutoff expires unsatisfied it becomes `SKIPPED` and the outbox is cancelled. See [operational scenarios and matching rules](JOB-DEPENDENCIES.md).

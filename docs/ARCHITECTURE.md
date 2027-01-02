@@ -117,7 +117,7 @@ Production dependencies are shown; test-only dependencies omitted.
 | Module | Principal types | Responsibility |
 |---|---|---|
 | scheduler-core | Schedule, Fire, MisfireAudit, ScheduleSettings, CalendarInput, BusinessCalendar, SingleBusinessCalendar, CompositeBusinessCalendar, CalendarComposition, CronEngine, Scheduler, ScheduleRepository | Pure-Java domain, calculation, policy and repository contract; no Spring, RabbitMQ, POI or JDBC store |
-| scheduler-persistence | JdbcStore, PlatformStore, DeadlineStore | Spring JDBC, SQL, database clock, CAS, transactions, route metadata, execution attempts, outbox, deadlines, alert delivery and schema |
+| scheduler-persistence | JdbcStore, PlatformStore, DeadlineStore, DependencyStore | Spring JDBC, SQL, database clock, CAS, transactions, route metadata, execution attempts, outbox, deadlines, alert delivery and schema |
 | scheduler-runtime | SchedulerCycle, OutboxPublisher, HttpDispatcher, DeadlineMonitor, AlertPublisher, AlertNotifier | Scheduling, dispatch, deadline evaluation and alert publishing passes independent of Spring lifecycle |
 | scheduler-app | PlatformApplication, PlatformConfiguration, ManagementApi, CalendarApi, ExecutionApi, EventApi, CalendarFiles, SchedulerLifecycle, OutboxPublisherLifecycle, HttpDispatcherLifecycle, DeadlineMonitorLifecycle, AlertPublisherLifecycle, EmailNotifier, WebhookNotifier, RuntimeTask, SchedulerMetrics, OpenApiConfiguration | Configuration and startup, REST, notification adapters, file import/export, periodic threads, metrics and Swagger |
 | dispatch-http | HttpTransport | Bounded Java HTTP client, tenant origin allowlist and scoped bearer credentials |
@@ -203,7 +203,7 @@ execution uses the same ID as its fire and outbox row. EXECUTORS relates by
 queue name, not FK. The platform creates the job/schedule pair and fire/execution/
 outbox trio transactionally; the schema itself also supports standalone core
 schedule tests without job metadata. See the [schema scripts](../scheduler-persistence/src/main/resources/db)
-for the exact 15-table physical definitions.
+for the exact 17-table physical definitions.
 
 | Table | Purpose |
 |---|---|
@@ -453,3 +453,7 @@ The job policy is snapshotted on execution creation. The indexed deadline monito
 ## Observability
 
 All modules use the SLF4J facade; the deployable server and reference executor use Logback. Logs are correlated with execution IDs, schedule IDs, queues and attempts, not credentials or payloads. See [Logging architecture and operator guide](LOGGING.md). Database audit remains authoritative.
+
+## Dependency-aware dispatch gate
+
+The existing scheduler cycle reconciles due dependency gates through DependencyStore. Fire creation and prerequisite snapshots are atomic; evaluation releases or cancels the existing outbox in the same transaction as the execution status. See [design and data model](JOB-DEPENDENCIES.md).
